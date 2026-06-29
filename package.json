@@ -1,0 +1,10 @@
+{
+  "name": "com.abyss.packages",
+  "version": "0.1.0",
+  "displayName": "Abyss Package",
+  "description": "Reusable modules for Unity projects.",
+  "unity": "6000.3",
+  "author": {
+    "name": "Abyss"
+  }
+}
