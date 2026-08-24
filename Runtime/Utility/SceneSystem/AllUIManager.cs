@@ -1,3 +1,4 @@
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -15,21 +16,31 @@ public class AllUIManager : MonoBehaviour
 {
     public static AllUIManager Instance { get; private set; }
 
-    // ── Inspector ────────────────────────────────────────────────
     [Header("Input")]
     [SerializeField] private KeyCode escapeKey = KeyCode.Escape;
 
     [Header("Debug")]
     [SerializeField] private bool debugEnabled;
 
-    // ── State ────────────────────────────────────────────────────
+    /// <summary>Raised immediately before a panel owner's open callback is invoked.</summary>
+    public event Action<IGeneralPanelOwner, PanelOpenType> OnPanelOpenRequested;
+
+    /// <summary>Raised immediately after a panel owner's open callback is invoked.</summary>
+    public event Action<IGeneralPanelOwner, PanelOpenType> OnPanelOpened;
+
+    /// <summary>Raised immediately before a panel owner's close callback is invoked.</summary>
+    public event Action<IGeneralPanelOwner> OnPanelCloseRequested;
+
+    /// <summary>Raised immediately after a panel owner's close callback is invoked.</summary>
+    public event Action<IGeneralPanelOwner> OnPanelClosed;
+
     /// <summary>
     /// When false, Escape key input is suppressed.
     /// Set to false by systems such as BuildManager during Placing / Moving states.
     /// </summary>
     public bool IsUIInputEnabled { get; private set; } = true;
 
-    private readonly Stack<IGeneralPanelOwner> _panelStack = new Stack<IGeneralPanelOwner>();
+    private readonly Stack<PanelStackEntry> _panelStack = new Stack<PanelStackEntry>();
 
     /// <summary>
     /// Panel that opens when Escape is pressed and the stack is empty (e.g. UISettingPanel).
@@ -37,7 +48,18 @@ public class AllUIManager : MonoBehaviour
     /// </summary>
     private IGeneralPanelOwner _fallbackPanel;
 
-    // ── Lifecycle ────────────────────────────────────────────────
+    private sealed class PanelStackEntry
+    {
+        public PanelStackEntry(IGeneralPanelOwner owner, PanelOpenType openType)
+        {
+            Owner = owner;
+            OpenType = openType;
+        }
+
+        public IGeneralPanelOwner Owner { get; }
+        public PanelOpenType OpenType { get; }
+    }
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -56,8 +78,6 @@ public class AllUIManager : MonoBehaviour
         if (Input.GetKeyDown(escapeKey))
             HandleEscape();
     }
-
-    // ── Public API ───────────────────────────────────────────────
 
     /// <summary>
     /// Register a panel as the fallback. The fallback opens when Escape is pressed
@@ -79,26 +99,28 @@ public class AllUIManager : MonoBehaviour
     /// <param name="openType">
     /// <see cref="PanelOpenType.Stack"/>: suspends the current top panel and restores it on close.
     /// <see cref="PanelOpenType.Override"/>: closes all open panels before opening this one.
+    /// <see cref="PanelOpenType.Overlay"/>: opens above the current panel without closing it.
     /// </param>
     public void RequestOpen(IGeneralPanelOwner requester, PanelOpenType openType)
     {
         if (requester == null) return;
 
         // If this panel is already the active top of the stack, do nothing.
-        if (_panelStack.Count > 0 && _panelStack.Peek() == requester) return;
+        if (_panelStack.Count > 0 && _panelStack.Peek().Owner == requester) return;
 
         if (openType == PanelOpenType.Override)
         {
             CloseAllPanels();
         }
-        else // Stack
+        else if (openType == PanelOpenType.Stack)
         {
             if (_panelStack.Count > 0)
-                _panelStack.Peek().OnPanelCloseRequested();
+                InvokeClose(_panelStack.Peek().Owner);
         }
+        // Overlay intentionally keeps the current top panel open.
 
-        _panelStack.Push(requester);
-        requester.OnPanelOpenRequested();
+        _panelStack.Push(new PanelStackEntry(requester, openType));
+        InvokeOpen(requester, openType);
 
         if (debugEnabled)
             Debug.Log($"[AllUIManager] Opened ({openType}): {requester}. Stack depth: {_panelStack.Count}");
@@ -111,9 +133,29 @@ public class AllUIManager : MonoBehaviour
     public void RequestClose(IGeneralPanelOwner requester)
     {
         if (requester == null) return;
-        if (_panelStack.Count == 0 || _panelStack.Peek() != requester) return;
+        if (_panelStack.Count == 0 || _panelStack.Peek().Owner != requester) return;
 
         CloseTopPanel();
+    }
+
+    /// <summary>Returns whether the given owner exists anywhere in the UI stack.</summary>
+    public bool IsPanelOpen(IGeneralPanelOwner owner)
+    {
+        if (owner == null) return false;
+
+        foreach (PanelStackEntry entry in _panelStack)
+        {
+            if (entry.Owner == owner)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Returns whether the given owner is the current top panel.</summary>
+    public bool IsTopPanel(IGeneralPanelOwner owner)
+    {
+        return owner != null && _panelStack.Count > 0 && _panelStack.Peek().Owner == owner;
     }
 
     /// <summary>
@@ -129,8 +171,6 @@ public class AllUIManager : MonoBehaviour
             Debug.Log($"[AllUIManager] UI input enabled: {enabled}");
     }
 
-    // ── Private ──────────────────────────────────────────────────
-
     private void HandleEscape()
     {
         if (_panelStack.Count > 0)
@@ -142,30 +182,31 @@ public class AllUIManager : MonoBehaviour
             RequestOpen(_fallbackPanel, PanelOpenType.Override);
 
             if (debugEnabled)
-                Debug.Log($"[AllUIManager] Stack empty — opening fallback via stack: {_fallbackPanel}");
+                Debug.Log($"[AllUIManager] Stack empty - opening fallback: {_fallbackPanel}");
         }
     }
 
     /// <summary>
-    /// Pops the top panel, closes it, and reopens the new top (Stack semantics).
+    /// Pops the top panel and closes it. Stack-opened panels restore the panel underneath;
+    /// overlay-opened panels leave the panel underneath untouched.
     /// </summary>
     private void CloseTopPanel()
     {
         if (_panelStack.Count == 0) return;
 
-        IGeneralPanelOwner top = _panelStack.Pop();
-        top.OnPanelCloseRequested();
+        PanelStackEntry top = _panelStack.Pop();
+        InvokeClose(top.Owner);
 
         if (debugEnabled)
-            Debug.Log($"[AllUIManager] Closed: {top}. Stack depth: {_panelStack.Count}");
+            Debug.Log($"[AllUIManager] Closed: {top.Owner}. Stack depth: {_panelStack.Count}");
 
-        // Stack semantics: restore the panel that was underneath
-        if (_panelStack.Count > 0)
+        if (top.OpenType == PanelOpenType.Stack && _panelStack.Count > 0)
         {
-            _panelStack.Peek().OnPanelOpenRequested();
+            PanelStackEntry restored = _panelStack.Peek();
+            InvokeOpen(restored.Owner, restored.OpenType);
 
             if (debugEnabled)
-                Debug.Log($"[AllUIManager] Restored: {_panelStack.Peek()}");
+                Debug.Log($"[AllUIManager] Restored: {restored.Owner}");
         }
     }
 
@@ -174,11 +215,25 @@ public class AllUIManager : MonoBehaviour
     {
         while (_panelStack.Count > 0)
         {
-            IGeneralPanelOwner panel = _panelStack.Pop();
-            panel.OnPanelCloseRequested();
+            PanelStackEntry panel = _panelStack.Pop();
+            InvokeClose(panel.Owner);
 
             if (debugEnabled)
-                Debug.Log($"[AllUIManager] Override — closed: {panel}");
+                Debug.Log($"[AllUIManager] Override - closed: {panel.Owner}");
         }
+    }
+
+    private void InvokeOpen(IGeneralPanelOwner owner, PanelOpenType openType)
+    {
+        OnPanelOpenRequested?.Invoke(owner, openType);
+        owner.OnPanelOpenRequested();
+        OnPanelOpened?.Invoke(owner, openType);
+    }
+
+    private void InvokeClose(IGeneralPanelOwner owner)
+    {
+        OnPanelCloseRequested?.Invoke(owner);
+        owner.OnPanelCloseRequested();
+        OnPanelClosed?.Invoke(owner);
     }
 }

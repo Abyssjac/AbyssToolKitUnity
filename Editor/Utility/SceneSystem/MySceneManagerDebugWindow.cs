@@ -87,14 +87,18 @@ public class MySceneManagerDebugWindow : EditorWindow
                 string sceneName   = entry.FindPropertyRelative("sceneName").stringValue;
 
                 bool isCurrent = sceneName == sm.GetCurrentSceneName();
+                bool isAdditivelyLoaded = sm.IsAdditivelyLoaded(sceneName);
+                Color statusColor = isAdditivelyLoaded
+                    ? new Color(1f, 0.8f, 0.2f)
+                    : isCurrent ? new Color(0.35f, 0.9f, 0.35f) : Color.gray;
 
                 EditorGUILayout.BeginHorizontal();
 
                 Color prevContent = GUI.contentColor;
-                GUI.contentColor = isCurrent ? Color.green : Color.white;
+                GUI.contentColor = statusColor;
                 EditorGUILayout.LabelField(
                     $"{i}: {(string.IsNullOrEmpty(displayName) ? sceneName : displayName)}",
-                    isCurrent ? EditorStyles.boldLabel : EditorStyles.label,
+                    (isCurrent || isAdditivelyLoaded) ? EditorStyles.boldLabel : EditorStyles.label,
                     GUILayout.Width(180));
                 GUI.contentColor = prevContent;
 
@@ -105,6 +109,23 @@ public class MySceneManagerDebugWindow : EditorWindow
                 if (GUILayout.Button("Load", GUILayout.Width(50), GUILayout.Height(18)))
                     sm.LoadScene(i);
                 GUI.enabled = true;
+                GUI.backgroundColor = prevBg;
+
+                if (isAdditivelyLoaded)
+                {
+                    GUI.backgroundColor = new Color(0.9f, 0.55f, 0.15f);
+                    if (GUILayout.Button("Unload", GUILayout.Width(58), GUILayout.Height(18)))
+                        sm.UnloadAdditiveSceneAsync(sceneName);
+                }
+                else
+                {
+                    GUI.backgroundColor = new Color(0.95f, 0.75f, 0.2f);
+                    GUI.enabled = !isCurrent;
+                    if (GUILayout.Button("Additive", GUILayout.Width(58), GUILayout.Height(18)))
+                        sm.LoadAdditiveSceneAsync(sceneName);
+                    GUI.enabled = true;
+                }
+
                 GUI.backgroundColor = prevBg;
 
                 EditorGUILayout.EndHorizontal();

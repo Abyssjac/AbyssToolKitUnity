@@ -86,6 +86,8 @@ public class MySceneManager : MonoBehaviour
     [SerializeField] private bool enableHotkeys = true;
 #endif
 
+    private readonly HashSet<string> additiveSceneNames = new HashSet<string>();
+
     // ── Lifecycle ────────────────────────────────────────────────────────────
 
     private void Awake()
@@ -95,6 +97,7 @@ public class MySceneManager : MonoBehaviour
         DontDestroyOnLoad(gameObject);
 
         SceneManager.sceneLoaded += OnSceneLoaded;
+        SceneManager.sceneUnloaded += OnSceneUnloaded;
         RegisterDebugCommands();
     }
 
@@ -106,6 +109,7 @@ public class MySceneManager : MonoBehaviour
     private void OnDestroy()
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneUnloaded -= OnSceneUnloaded;
     }
 
     private void Update()
@@ -152,6 +156,60 @@ public class MySceneManager : MonoBehaviour
     }
 
     /// <summary>
+    /// Loads a configured Build Settings scene without replacing the current main scene.
+    /// Additive transitions intentionally skip the normal auto-save and auto-load flow.
+    /// </summary>
+    public AsyncOperation LoadAdditiveSceneAsync(string sceneName)
+    {
+        if (string.IsNullOrWhiteSpace(sceneName))
+        {
+            Debug.LogWarning("[MySceneManager] LoadAdditiveSceneAsync called with empty scene name.");
+            return null;
+        }
+
+        if (IsSceneLoaded(sceneName))
+        {
+            Debug.LogWarning($"[MySceneManager] Scene '{sceneName}' is already loaded.");
+            return null;
+        }
+
+        Debug.Log($"[MySceneManager] Loading additive scene: {sceneName}");
+        return SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Additive);
+    }
+
+    /// <summary>
+    /// Unloads a scene that was loaded through <see cref="LoadAdditiveSceneAsync"/>.
+    /// </summary>
+    public AsyncOperation UnloadAdditiveSceneAsync(string sceneName)
+    {
+        if (!IsAdditivelyLoaded(sceneName))
+        {
+            Debug.LogWarning($"[MySceneManager] Scene '{sceneName}' is not currently loaded additively.");
+            return null;
+        }
+
+        Debug.Log($"[MySceneManager] Unloading additive scene: {sceneName}");
+        return SceneManager.UnloadSceneAsync(sceneName);
+    }
+
+    /// <summary>Returns true when Unity currently has this scene loaded by any mode.</summary>
+    public bool IsSceneLoaded(string sceneName)
+    {
+        if (string.IsNullOrWhiteSpace(sceneName))
+            return false;
+
+        return SceneManager.GetSceneByName(sceneName).isLoaded;
+    }
+
+    /// <summary>Returns true only for scenes loaded through the additive API of this manager.</summary>
+    public bool IsAdditivelyLoaded(string sceneName)
+    {
+        return !string.IsNullOrWhiteSpace(sceneName)
+            && additiveSceneNames.Contains(sceneName)
+            && IsSceneLoaded(sceneName);
+    }
+
+    /// <summary>
     /// Reload the currently active scene.
     /// Triggers auto-save if enabled.
     /// </summary>
@@ -181,7 +239,19 @@ public class MySceneManager : MonoBehaviour
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        if (mode == LoadSceneMode.Additive)
+        {
+            additiveSceneNames.Add(scene.name);
+            return;
+        }
+
+        additiveSceneNames.Clear();
         ScheduleAutoLoadForScene(scene.name);
+    }
+
+    private void OnSceneUnloaded(Scene scene)
+    {
+        additiveSceneNames.Remove(scene.name);
     }
 
     private void ScheduleAutoLoadForScene(string sceneName)

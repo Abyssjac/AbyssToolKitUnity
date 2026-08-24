@@ -1,4 +1,4 @@
-/// <summary>
+﻿/// <summary>
 /// Contract for any object that owns and fully controls a UI panel's lifecycle.
 /// Implement this on the Manager (not the visual UI class) so that open and close
 /// actions encompass the complete logic, not just the visual toggle.
@@ -21,7 +21,6 @@ public interface IGeneralPanelOwner
     void OnPanelCloseRequested();
 }
 
-
 /// <summary>
 /// Defines how a panel interacts with other currently open panels
 /// when it requests to open via <see cref="AllUIManager.RequestOpen"/>.
@@ -39,4 +38,10 @@ public enum PanelOpenType
     /// The stack is cleared; no panel is restored when this one closes.
     /// </summary>
     Override = 1,
+
+    /// <summary>
+    /// Open this panel above the current top panel without closing or hiding the panel underneath.
+    /// Closing this panel does not reopen the previous panel because it never closed.
+    /// </summary>
+    Overlay = 2,
 }
