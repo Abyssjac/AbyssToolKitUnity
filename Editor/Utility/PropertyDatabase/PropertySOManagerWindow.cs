@@ -36,8 +36,17 @@ namespace JackyUtility
         private const float EntryRowHeight  = 18f;
         private const int   EntryVisibleRows = 5;
 
+        // ── Shared scan cache ────────────────────────────────────────────────
+        // The Database SO's scanFolder seeds this value whenever the selected
+        // database changes. Every section reads the same cache; only the top
+        // refresh action performs an AssetDatabase folder search.
+        private string _sharedScanFolder = "Assets";
+        private readonly List<ScriptableObject> _cachedEntryAssets = new List<ScriptableObject>();
+        private readonly Dictionary<int, List<ScriptableObject>> _cachedAssetsByEnumInt =
+            new Dictionary<int, List<ScriptableObject>>();
+        private bool _hasScannedSharedFolder;
+
         // ── Open tab ─────────────────────────────────────────────────────────
-        private string   _openScanFolder   = "Assets";
         private int      _openEnumIndex    = 0;
         private string[] _openEnumNames;
         private int[]    _openEnumInts;
@@ -45,24 +54,20 @@ namespace JackyUtility
         private string[] _openDisplayLabels;
 
         // ── Create tab ───────────────────────────────────────────────────────
-        private string   _createScanFolder    = "Assets";
         private int      _createEnumIndex     = 0;
         private string[] _createEnumNames;
         private int[]    _createEnumInts;
         private bool[]   _createHasSO;
         private string[] _createDisplayLabels;
         private string   _createSOName        = "";
-        private string   _createSOFolder      = "Assets";
         private string   _createStringKey     = "";
 
         // ── Validate tab ─────────────────────────────────────────────────────
-        private string       _validateFolder  = "Assets";
         private List<string> _validateResults = new List<string>();
         private bool         _validateDone    = false;
         private Vector2      _validateScroll;
 
         // ── Manage tab ───────────────────────────────────────────────────────
-        private string           _manageScanFolder    = "Assets";
         private int              _manageEnumIndex     = 0;
         private string[]         _manageEnumNames;
         private int[]            _manageEnumInts;
@@ -119,6 +124,8 @@ namespace JackyUtility
                 EditorStyles.miniLabel);
 
             DrawSeparator();
+            DrawSharedScanControls();
+            DrawSeparator();
 
             // ── Foldout sections ─────────────────────────────────────────────
             DrawEntriesSection();
@@ -130,6 +137,45 @@ namespace JackyUtility
 
             EditorGUILayout.Space(6);
             EditorGUILayout.EndScrollView();
+        }
+
+        private void DrawSharedScanControls()
+        {
+            EditorGUILayout.LabelField("Shared Property SO Scan", EditorStyles.boldLabel);
+
+            EditorGUILayout.BeginHorizontal();
+            EditorGUI.BeginChangeCheck();
+            _sharedScanFolder = EditorGUILayout.TextField("Scan Folder", _sharedScanFolder);
+            bool folderChanged = EditorGUI.EndChangeCheck();
+
+            if (GUILayout.Button("Browse", GUILayout.Width(55)))
+            {
+                string picked = EditorUtility.OpenFolderPanel("Select Property SO Scan Folder", "Assets", "");
+                if (!string.IsNullOrEmpty(picked))
+                {
+                    _sharedScanFolder = AbsoluteToAssetPath(picked);
+                    folderChanged = true;
+                }
+            }
+
+            bool refreshRequested = GUILayout.Button("Refresh Scan", GUILayout.Width(100));
+            EditorGUILayout.EndHorizontal();
+
+            if (folderChanged || refreshRequested)
+                RefreshSharedCache();
+
+            if (!AssetDatabase.IsValidFolder(_sharedScanFolder))
+            {
+                EditorGUILayout.HelpBox(
+                    $"Scan folder was not found: {_sharedScanFolder}",
+                    MessageType.Error);
+            }
+            else if (_hasScannedSharedFolder)
+            {
+                EditorGUILayout.LabelField(
+                    $"Cached {_cachedEntryAssets.Count} {_entryType.Name} asset(s).",
+                    EditorStyles.miniLabel);
+            }
         }
 
         // ════════════════════════════════════════════════════════════════════
@@ -185,19 +231,6 @@ namespace JackyUtility
             {
                 EditorGUI.indentLevel++;
 
-                EditorGUILayout.BeginHorizontal();
-                _openScanFolder = EditorGUILayout.TextField("Scan Folder", _openScanFolder);
-                if (GUILayout.Button("Browse", GUILayout.Width(55)))
-                {
-                    string picked = EditorUtility.OpenFolderPanel("Select Scan Folder", "Assets", "");
-                    if (!string.IsNullOrEmpty(picked))
-                        _openScanFolder = AbsoluteToAssetPath(picked);
-                }
-                EditorGUILayout.EndHorizontal();
-
-                if (GUILayout.Button("Scan"))
-                    RefreshOpenEnumList(_openScanFolder);
-
                 if (_openEnumNames != null && _openEnumNames.Length > 0)
                 {
                     _openEnumIndex = Mathf.Clamp(_openEnumIndex, 0, _openDisplayLabels.Length - 1);
@@ -215,12 +248,12 @@ namespace JackyUtility
                     using (new EditorGUI.DisabledScope(!hasSO))
                     {
                         if (GUILayout.Button("Open in Inspector"))
-                            OpenSO(_openScanFolder, _openEnumInts[_openEnumIndex]);
+                            OpenSO(_openEnumInts[_openEnumIndex]);
                     }
                 }
                 else
                 {
-                    EditorGUILayout.HelpBox("Press Scan to load enum keys.", MessageType.None);
+                    EditorGUILayout.HelpBox("Choose a valid shared scan folder, then refresh the scan.", MessageType.None);
                 }
 
                 EditorGUI.indentLevel--;
@@ -237,20 +270,6 @@ namespace JackyUtility
             if (_foldCreate)
             {
                 EditorGUI.indentLevel++;
-
-                // Scan folder for enum key list
-                EditorGUILayout.BeginHorizontal();
-                _createScanFolder = EditorGUILayout.TextField("Scan Folder", _createScanFolder);
-                if (GUILayout.Button("Browse", GUILayout.Width(55)))
-                {
-                    string picked = EditorUtility.OpenFolderPanel("Select Scan Folder", "Assets", "");
-                    if (!string.IsNullOrEmpty(picked))
-                        _createScanFolder = AbsoluteToAssetPath(picked);
-                }
-                EditorGUILayout.EndHorizontal();
-
-                if (GUILayout.Button("Scan"))
-                    RefreshCreateEnumList(_createScanFolder);
 
                 // Enum key dropdown
                 if (_createEnumNames != null && _createEnumNames.Length > 0)
@@ -269,7 +288,7 @@ namespace JackyUtility
                 }
                 else
                 {
-                    EditorGUILayout.HelpBox("Press Scan to load enum keys.", MessageType.None);
+                    EditorGUILayout.HelpBox("Choose a valid shared scan folder, then refresh the scan.", MessageType.None);
                 }
 
                 DrawSeparator();
@@ -278,24 +297,16 @@ namespace JackyUtility
                 _createSOName    = EditorGUILayout.TextField("Asset File Name", _createSOName);
                 _createStringKey = EditorGUILayout.TextField("String Key",      _createStringKey);
 
-                EditorGUILayout.BeginHorizontal();
-                _createSOFolder = EditorGUILayout.TextField("Output Folder", _createSOFolder);
-                if (GUILayout.Button("Browse", GUILayout.Width(55)))
-                {
-                    string picked = EditorUtility.OpenFolderPanel("Select Output Folder", "Assets", "");
-                    if (!string.IsNullOrEmpty(picked))
-                        _createSOFolder = AbsoluteToAssetPath(picked);
-                }
-                EditorGUILayout.EndHorizontal();
+                EditorGUILayout.LabelField("Output Folder", _sharedScanFolder);
 
                 bool createValid = _createEnumNames != null
                                 && _createEnumNames.Length > 0
                                 && !string.IsNullOrWhiteSpace(_createSOName)
-                                && !string.IsNullOrWhiteSpace(_createSOFolder);
+                                && AssetDatabase.IsValidFolder(_sharedScanFolder);
 
                 if (!createValid)
                     EditorGUILayout.HelpBox(
-                        "Scan for enum keys, then fill Asset File Name and Output Folder.",
+                        "Refresh the shared scan, then fill Asset File Name. New assets are created in the shared scan folder.",
                         MessageType.Warning);
 
                 using (new EditorGUI.DisabledScope(!createValid))
@@ -318,19 +329,6 @@ namespace JackyUtility
             if (_foldManage)
             {
                 EditorGUI.indentLevel++;
-
-                EditorGUILayout.BeginHorizontal();
-                _manageScanFolder = EditorGUILayout.TextField("Scan Folder", _manageScanFolder);
-                if (GUILayout.Button("Browse", GUILayout.Width(55)))
-                {
-                    string picked = EditorUtility.OpenFolderPanel("Select Scan Folder", "Assets", "");
-                    if (!string.IsNullOrEmpty(picked))
-                        _manageScanFolder = AbsoluteToAssetPath(picked);
-                }
-                EditorGUILayout.EndHorizontal();
-
-                if (GUILayout.Button("Scan"))
-                    RefreshManageList(_manageScanFolder);
 
                 DrawSeparator();
 
@@ -427,16 +425,6 @@ namespace JackyUtility
             {
                 EditorGUI.indentLevel++;
 
-                EditorGUILayout.BeginHorizontal();
-                _validateFolder = EditorGUILayout.TextField("Scan Folder", _validateFolder);
-                if (GUILayout.Button("Browse", GUILayout.Width(55)))
-                {
-                    string picked = EditorUtility.OpenFolderPanel("Select Folder to Validate", "Assets", "");
-                    if (!string.IsNullOrEmpty(picked))
-                        _validateFolder = AbsoluteToAssetPath(picked);
-                }
-                EditorGUILayout.EndHorizontal();
-
                 if (GUILayout.Button("Run Validate"))
                     RunValidate();
 
@@ -471,10 +459,7 @@ namespace JackyUtility
         {
             _entryType        = null;
             _enumType         = null;
-            _openEnumNames    = null;
-            _createEnumNames  = null;
-            _manageEnumNames  = null;
-            _validateDone     = false;
+            ClearSharedCache();
 
             if (_databaseSO == null) return;
 
@@ -498,53 +483,56 @@ namespace JackyUtility
                 dbType = dbType.BaseType;
             }
 
-            // Seed scan folders from Database's scanFolder field
+            if (_entryType == null || _enumType == null)
+                return;
+
+            // Database.scanFolder is the default source for every section.
+            _sharedScanFolder = "Assets";
             var soSer    = new SerializedObject(_databaseSO);
             var scanProp = soSer.FindProperty("scanFolder");
             if (scanProp != null && !string.IsNullOrWhiteSpace(scanProp.stringValue))
             {
-                string folder      = "Assets/" + scanProp.stringValue.TrimStart('/');
-                _openScanFolder    = folder;
-                _createScanFolder  = folder;
-                _createSOFolder    = folder;
-                _validateFolder    = folder;
-                _manageScanFolder  = folder;
+                string configuredFolder = scanProp.stringValue.Trim().Replace('\\', '/');
+                _sharedScanFolder = configuredFolder.StartsWith("Assets/", StringComparison.Ordinal)
+                    || string.Equals(configuredFolder, "Assets", StringComparison.Ordinal)
+                    ? configuredFolder
+                    : "Assets/" + configuredFolder.TrimStart('/');
             }
+
+            RefreshSharedCache();
         }
 
         // ════════════════════════════════════════════════════════════════════
         // Logic — Open
         // ════════════════════════════════════════════════════════════════════
-        private void RefreshOpenEnumList(string folder)
+        private void RefreshOpenEnumList()
         {
             if (_enumType == null) return;
-            BuildEnumLists(folder,
+            BuildEnumLists(
                 out _openEnumNames, out _openEnumInts,
                 out _openHasSO, out _openDisplayLabels);
             _openEnumIndex = 0;
         }
 
-        private void OpenSO(string folder, int enumIntValue)
+        private void OpenSO(int enumIntValue)
         {
-            foreach (var asset in LoadAllEntryAssets(folder))
+            ScriptableObject asset = FindCachedAsset(enumIntValue);
+            if (asset != null)
             {
-                if (GetEnumIntFromSO(asset) == enumIntValue)
-                {
-                    EditorGUIUtility.PingObject(asset);
-                    Selection.activeObject = asset;
-                    return;
-                }
+                EditorGUIUtility.PingObject(asset);
+                Selection.activeObject = asset;
+                return;
             }
-            Debug.LogWarning($"[PropertySOManager] No asset found for int key {enumIntValue} in {folder}");
+            Debug.LogWarning($"[PropertySOManager] No cached asset found for int key {enumIntValue} in {_sharedScanFolder}");
         }
 
         // ════════════════════════════════════════════════════════════════════
         // Logic — Create
         // ════════════════════════════════════════════════════════════════════
-        private void RefreshCreateEnumList(string folder)
+        private void RefreshCreateEnumList()
         {
             if (_enumType == null) return;
-            BuildEnumLists(folder,
+            BuildEnumLists(
                 out _createEnumNames, out _createEnumInts,
                 out _createHasSO, out _createDisplayLabels);
             _createEnumIndex = 0;
@@ -573,18 +561,13 @@ namespace JackyUtility
             {
                 bool proceed = EditorUtility.DisplayDialog(
                     "Duplicate Warning",
-                    $"An SO with key '{enumMemberName}' already exists in '{_createScanFolder}'.\n" +
+                    $"An SO with key '{enumMemberName}' already exists in '{_sharedScanFolder}'.\n" +
                     "Create another one anyway?",
                     "Create", "Cancel");
                 if (!proceed) return;
             }
 
-            string folder = _createSOFolder.TrimEnd('/');
-            if (!AssetDatabase.IsValidFolder(folder))
-            {
-                Directory.CreateDirectory(folder);
-                AssetDatabase.Refresh();
-            }
+            string folder = _sharedScanFolder.TrimEnd('/');
 
             string assetPath = $"{folder}/{_createSOName}.asset";
             if (File.Exists(assetPath))
@@ -615,6 +598,10 @@ namespace JackyUtility
             EditorUtility.SetDirty(instance);
             AssetDatabase.SaveAssets();
 
+            AddAssetToSharedCache(instance);
+            RefreshOpenEnumList();
+            RefreshCreateEnumList();
+
             // Auto-add to Database
             ManageAddSO(instance);
 
@@ -634,12 +621,15 @@ namespace JackyUtility
         {
             _validateResults.Clear();
             _validateDone = false;
-            if (_entryType == null) return;
+            if (_entryType == null || !_hasScannedSharedFolder)
+            {
+                Debug.LogWarning("[PropertySOManager] Refresh the shared scan before validating.");
+                return;
+            }
 
-            var assets = LoadAllEntryAssets(_validateFolder);
             var groups = new Dictionary<int, List<string>>();
 
-            foreach (var asset in assets)
+            foreach (var asset in _cachedEntryAssets)
             {
                 int iv = GetEnumIntFromSO(asset);
                 if (!groups.ContainsKey(iv))
@@ -664,10 +654,10 @@ namespace JackyUtility
         // ════════════════════════════════════════════════════════════════════
         // Logic — Manage
         // ════════════════════════════════════════════════════════════════════
-        private void RefreshManageList(string folder)
+        private void RefreshManageList()
         {
             if (_enumType == null) return;
-            BuildEnumLists(folder,
+            BuildEnumLists(
                 out _manageEnumNames, out _manageEnumInts,
                 out _, out _);
 
@@ -675,15 +665,11 @@ namespace JackyUtility
             _manageInDatabase    = new bool[_manageEnumInts.Length];
             _manageDisplayLabels = new string[_manageEnumInts.Length];
 
-            var assets = LoadAllEntryAssets(folder);
-            var coveredInts = new HashSet<int>();
-            foreach (var a in assets) coveredInts.Add(GetEnumIntFromSO(a));
-
             for (int i = 0; i < _manageEnumInts.Length; i++)
             {
                 int iv = _manageEnumInts[i];
                 _manageInDatabase[i] = dbEntryInts.Contains(iv);
-                bool hasSO   = coveredInts.Contains(iv);
+                bool hasSO   = _cachedAssetsByEnumInt.ContainsKey(iv);
                 string dbTag = _manageInDatabase[i] ? " [DB]" : "";
                 string soTag = hasSO ? "●" : "○";
                 _manageDisplayLabels[i] = $"{soTag} {_manageEnumNames[i]}  ({iv}){dbTag}";
@@ -695,36 +681,29 @@ namespace JackyUtility
         private bool IsManagedSOPresent(int enumIdx)
         {
             if (_manageEnumInts == null || enumIdx >= _manageEnumInts.Length) return false;
-            int target = _manageEnumInts[enumIdx];
-            foreach (var a in LoadAllEntryAssets(_manageScanFolder))
-                if (GetEnumIntFromSO(a) == target) return true;
-            return false;
+            return _cachedAssetsByEnumInt.ContainsKey(_manageEnumInts[enumIdx]);
         }
 
         private void ManageAddByEnum(int enumIntValue)
         {
-            foreach (var asset in LoadAllEntryAssets(_manageScanFolder))
+            ScriptableObject asset = FindCachedAsset(enumIntValue);
+            if (asset != null)
             {
-                if (GetEnumIntFromSO(asset) == enumIntValue)
-                {
-                    ManageAddSO(asset);
-                    return;
-                }
+                ManageAddSO(asset);
+                return;
             }
-            Debug.LogWarning($"[PropertySOManager] No asset found for int key {enumIntValue}");
+            Debug.LogWarning($"[PropertySOManager] No cached asset found for int key {enumIntValue}");
         }
 
         private void ManageRemoveByEnum(int enumIntValue)
         {
-            foreach (var asset in LoadAllEntryAssets(_manageScanFolder))
+            ScriptableObject asset = FindCachedAsset(enumIntValue);
+            if (asset != null)
             {
-                if (GetEnumIntFromSO(asset) == enumIntValue)
-                {
-                    ManageRemoveSO(asset);
-                    return;
-                }
+                ManageRemoveSO(asset);
+                return;
             }
-            Debug.LogWarning($"[PropertySOManager] No asset found for int key {enumIntValue}");
+            Debug.LogWarning($"[PropertySOManager] No cached asset found for int key {enumIntValue}");
         }
 
         private void ManageAddSO(ScriptableObject so)
@@ -751,7 +730,7 @@ namespace JackyUtility
             EditorUtility.SetDirty(_databaseSO);
             AssetDatabase.SaveAssets();
 
-            if (_manageEnumNames != null) RefreshManageList(_manageScanFolder);
+            if (_manageEnumNames != null) RefreshManageList();
             Debug.Log($"[PropertySOManager] Added {so.name} to {_databaseSO.name}");
         }
 
@@ -776,7 +755,7 @@ namespace JackyUtility
                     EditorUtility.SetDirty(_databaseSO);
                     AssetDatabase.SaveAssets();
 
-                    if (_manageEnumNames != null) RefreshManageList(_manageScanFolder);
+                    if (_manageEnumNames != null) RefreshManageList();
                     Debug.Log($"[PropertySOManager] Removed {so.name} from {_databaseSO.name}");
                     return;
                 }
@@ -847,19 +826,90 @@ namespace JackyUtility
         // ════════════════════════════════════════════════════════════════════
 
         /// <summary>
-        /// Build enum name/int/hasSO/label arrays for a given scan folder.
-        /// Used by Open, Create, and Manage scan buttons.
+        /// Performs the window's only AssetDatabase folder search. Open, Create,
+        /// Manage, and Validate subsequently use the resulting in-memory cache.
         /// </summary>
-        private void BuildEnumLists(string folder,
+        private void RefreshSharedCache()
+        {
+            ClearSharedCache();
+
+            if (_entryType == null || _enumType == null)
+                return;
+
+            if (!AssetDatabase.IsValidFolder(_sharedScanFolder))
+            {
+                Debug.LogWarning($"[PropertySOManager] Folder not found: {_sharedScanFolder}");
+                return;
+            }
+
+            foreach (ScriptableObject asset in LoadAllEntryAssets(_sharedScanFolder))
+                AddAssetToSharedCache(asset);
+
+            _hasScannedSharedFolder = true;
+            RefreshOpenEnumList();
+            RefreshCreateEnumList();
+            RefreshManageList();
+        }
+
+        private void ClearSharedCache()
+        {
+            _cachedEntryAssets.Clear();
+            _cachedAssetsByEnumInt.Clear();
+            _hasScannedSharedFolder = false;
+
+            _openEnumNames = null;
+            _openEnumInts = null;
+            _openHasSO = null;
+            _openDisplayLabels = null;
+
+            _createEnumNames = null;
+            _createEnumInts = null;
+            _createHasSO = null;
+            _createDisplayLabels = null;
+
+            _manageEnumNames = null;
+            _manageEnumInts = null;
+            _manageInDatabase = null;
+            _manageDisplayLabels = null;
+
+            _validateResults.Clear();
+            _validateDone = false;
+        }
+
+        private void AddAssetToSharedCache(ScriptableObject asset)
+        {
+            if (asset == null || _cachedEntryAssets.Contains(asset))
+                return;
+
+            _cachedEntryAssets.Add(asset);
+
+            int enumInt = GetEnumIntFromSO(asset);
+            if (!_cachedAssetsByEnumInt.TryGetValue(enumInt, out List<ScriptableObject> assetsForKey))
+            {
+                assetsForKey = new List<ScriptableObject>();
+                _cachedAssetsByEnumInt.Add(enumInt, assetsForKey);
+            }
+
+            assetsForKey.Add(asset);
+        }
+
+        private ScriptableObject FindCachedAsset(int enumIntValue)
+        {
+            return _cachedAssetsByEnumInt.TryGetValue(enumIntValue, out List<ScriptableObject> assets)
+                   && assets.Count > 0
+                ? assets[0]
+                : null;
+        }
+
+        /// <summary>
+        /// Builds enum name/int/has-SO/label arrays from the shared cache.
+        /// </summary>
+        private void BuildEnumLists(
             out string[] outNames, out int[] outInts,
             out bool[] outHasSO, out string[] outLabels)
         {
             Array    enumValues = Enum.GetValues(_enumType);
             string[] enumNames  = Enum.GetNames(_enumType);
-            var      assets     = LoadAllEntryAssets(folder);
-
-            var coveredInts = new HashSet<int>();
-            foreach (var a in assets) coveredInts.Add(GetEnumIntFromSO(a));
 
             outNames  = enumNames;
             outInts   = new int[enumValues.Length];
@@ -870,7 +920,7 @@ namespace JackyUtility
             {
                 int iv         = Convert.ToInt32(enumValues.GetValue(i));
                 outInts[i]   = iv;
-                outHasSO[i]  = coveredInts.Contains(iv);
+                outHasSO[i]  = _cachedAssetsByEnumInt.ContainsKey(iv);
                 outLabels[i] = outHasSO[i]
                     ? $"● {enumNames[i]}  ({iv})"
                     : $"○ {enumNames[i]}  ({iv})";
