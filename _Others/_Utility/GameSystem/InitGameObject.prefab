@@ -112,5 +112,11 @@ MonoBehaviour:
     autoLoadAfterEntering: 0
     modifier: 0
     hotkey: 0
+  - displayName: MainGame
+    sceneName: S_MainGame
+    autoSaveBeforeLeaving: 0
+    autoLoadAfterEntering: 0
+    modifier: 0
+    hotkey: 0
   mainMenuSceneName: S_MainMenu
   enableHotkeys: 1
