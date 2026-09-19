@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
@@ -116,6 +117,19 @@ namespace JackyUtility
             if (!IsValidIdentifier(_databaseClassName))
             { warning = $"'{_databaseClassName}' is not a valid C# identifier."; return false; }
 
+            if (!TryGetFamilyName(_propertyClassName, "Property", out string propertyFamily))
+            { warning = "Property Class must use the '<Family>Property' form."; return false; }
+
+            if (!TryGetFamilyName(_databaseClassName, "Database", out string databaseFamily))
+            { warning = "Database Class must use the '<Family>Database' form."; return false; }
+
+            if (!string.Equals(propertyFamily, databaseFamily, StringComparison.Ordinal))
+            { warning = "Property Class and Database Class must share the same <Family> stem."; return false; }
+
+            string expectedEnumName = "Key_" + propertyFamily + "PP";
+            if (!string.Equals(_enumName, expectedEnumName, StringComparison.Ordinal))
+            { warning = $"Enum Name must be '{expectedEnumName}' for the '{propertyFamily}' family."; return false; }
+
             warning = null;
             return true;
         }
@@ -129,10 +143,22 @@ namespace JackyUtility
             return true;
         }
 
+        private static bool TryGetFamilyName(string className, string requiredSuffix, out string familyName)
+        {
+            familyName = null;
+            if (string.IsNullOrWhiteSpace(className) ||
+                !className.EndsWith(requiredSuffix, StringComparison.Ordinal))
+                return false;
+
+            familyName = className.Substring(0, className.Length - requiredSuffix.Length);
+            return IsValidIdentifier(familyName);
+        }
+
         // ── Code builders ────────────────────────────────────────────────────
         private string BuildPropertySource()
         {
-            string propertyFileName = _propertyClassName + "PP_";
+            TryGetFamilyName(_propertyClassName, "Property", out string familyName);
+            string propertyFileName = familyName + "PP_";
             string lines = string.Join("\n", new[]
             {
                 "using JackyUtility;",
@@ -153,7 +179,8 @@ namespace JackyUtility
 
         private string BuildDatabaseSource()
         {
-            string databaseFileName = _databaseClassName + "DB_";
+            TryGetFamilyName(_databaseClassName, "Database", out string familyName);
+            string databaseFileName = familyName + "DB_";
             string lines = string.Join("\n", new[]
             {
                 "using JackyUtility;",

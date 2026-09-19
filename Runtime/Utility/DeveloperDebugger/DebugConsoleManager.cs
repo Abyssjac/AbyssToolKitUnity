@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text;
 using UnityEngine;
 
 namespace JackyUtility
@@ -39,6 +41,31 @@ namespace JackyUtility
             }
 
             commandMap.Add(command.CommandId, command);
+        }
+
+        /// <summary>
+        /// Finds command ids for the terminal's lightweight autocomplete view. The query is always
+        /// the first whitespace-delimited token, so command arguments remain entirely owned by the
+        /// command itself. Results are deterministic: direct prefixes, initialisms, then ordered
+        /// character matches; ties are resolved alphabetically.
+        /// </summary>
+        public IReadOnlyList<DebugCommand> GetCommandSuggestions(string input, int maxResults = 5)
+        {
+            if (maxResults <= 0)
+                return Array.Empty<DebugCommand>();
+
+            string query = ExtractCommandQuery(input);
+            if (string.IsNullOrEmpty(query))
+                return Array.Empty<DebugCommand>();
+
+            return commandMap.Values
+                .Select(command => new CommandSuggestion(command, GetMatchRank(command.CommandId, query)))
+                .Where(suggestion => suggestion.MatchRank >= 0)
+                .OrderBy(suggestion => suggestion.MatchRank)
+                .ThenBy(suggestion => suggestion.Command.CommandId, StringComparer.OrdinalIgnoreCase)
+                .Take(maxResults)
+                .Select(suggestion => suggestion.Command)
+                .ToArray();
         }
 
         public void ExecuteCommand(string input)
@@ -139,7 +166,7 @@ namespace JackyUtility
 
                         foreach (var pair in debugTargetMap)
                         {
-                            Debug.Log($"  {pair.Key} ¡ª enabled: {pair.Value.DebugEnabled}");
+                            Debug.Log($"  {pair.Key} â€” enabled: {pair.Value.DebugEnabled}");
                         }
                         return;
                     }
@@ -175,6 +202,81 @@ namespace JackyUtility
         public void InvokeOnConsoleToggled(bool isOpen)
         {
             OnConsoleToggled?.Invoke(isOpen);
+        }
+
+        private static string ExtractCommandQuery(string input)
+        {
+            if (string.IsNullOrWhiteSpace(input))
+                return string.Empty;
+
+            string trimmedInput = input.TrimStart();
+            int firstWhitespaceIndex = trimmedInput.IndexOfAny(new[] { ' ', '\t', '\r', '\n' });
+            return firstWhitespaceIndex >= 0
+                ? trimmedInput.Substring(0, firstWhitespaceIndex)
+                : trimmedInput;
+        }
+
+        private static int GetMatchRank(string commandId, string query)
+        {
+            if (string.IsNullOrEmpty(commandId) || string.IsNullOrEmpty(query))
+                return -1;
+
+            if (commandId.StartsWith(query, StringComparison.OrdinalIgnoreCase))
+                return 0;
+
+            string initialism = BuildInitialism(commandId);
+            if (initialism.StartsWith(query, StringComparison.OrdinalIgnoreCase))
+                return 1;
+
+            return IsOrderedCharacterMatch(commandId, query) ? 2 : -1;
+        }
+
+        private static string BuildInitialism(string commandId)
+        {
+            StringBuilder builder = new();
+            bool previousWasAlphaNumeric = false;
+            char previousCharacter = default;
+
+            for (int index = 0; index < commandId.Length; index++)
+            {
+                char currentCharacter = commandId[index];
+                bool isAlphaNumeric = char.IsLetterOrDigit(currentCharacter);
+                bool startsCamelCaseWord = previousWasAlphaNumeric
+                                           && char.IsUpper(currentCharacter)
+                                           && char.IsLower(previousCharacter);
+
+                if (isAlphaNumeric && (!previousWasAlphaNumeric || startsCamelCaseWord))
+                    builder.Append(char.ToLowerInvariant(currentCharacter));
+
+                previousWasAlphaNumeric = isAlphaNumeric;
+                previousCharacter = currentCharacter;
+            }
+
+            return builder.ToString();
+        }
+
+        private static bool IsOrderedCharacterMatch(string commandId, string query)
+        {
+            int queryIndex = 0;
+            for (int commandIndex = 0; commandIndex < commandId.Length && queryIndex < query.Length; commandIndex++)
+            {
+                if (char.ToLowerInvariant(commandId[commandIndex]) == char.ToLowerInvariant(query[queryIndex]))
+                    queryIndex++;
+            }
+
+            return queryIndex == query.Length;
+        }
+
+        private readonly struct CommandSuggestion
+        {
+            public CommandSuggestion(DebugCommand command, int matchRank)
+            {
+                Command = command;
+                MatchRank = matchRank;
+            }
+
+            public DebugCommand Command { get; }
+            public int MatchRank { get; }
         }
     }
     [Serializable]

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using JackyUtility;
 using UnityEngine;
 
 /// <summary>
@@ -8,11 +9,19 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public class NotificationManager : MonoBehaviour
 {
-    private sealed class ActiveNotification
+    private sealed class ActiveSideToast
     {
         public NotificationRequest request;
         public NotificationToastUI toastUI;
         public float remainingTime;
+    }
+
+    private sealed class ActiveWorldFloat
+    {
+        public WorldFloatView prefab;
+        public WorldFloatView view;
+        public float elapsedTime;
+        public float duration;
     }
 
     public static NotificationManager Instance { get; private set; }
@@ -25,13 +34,24 @@ public class NotificationManager : MonoBehaviour
     [SerializeField] private ItemDeltaToastUI itemDeltaToastPrefab;
     [SerializeField] private QuestPaperToastUI questPaperToastPrefab;
 
-    private readonly List<ActiveNotification> activeNotifications = new List<ActiveNotification>();
+    [Header("World Float")]
+    [SerializeField] private Transform worldFloatRoot;
+    [SerializeField, Min(1)] private int maxWorldFloatVisible = 10;
+
+    private WorldFloatProfileDatabase worldFloatProfileDatabase;
+    private readonly List<ActiveSideToast> activeSideToasts = new List<ActiveSideToast>();
+    private readonly List<ActiveWorldFloat> activeWorldFloats = new List<ActiveWorldFloat>();
+    private readonly Dictionary<WorldFloatView, Stack<WorldFloatView>> worldFloatPools =
+        new Dictionary<WorldFloatView, Stack<WorldFloatView>>();
 
     public RectTransform SideToastRoot => sideToastRoot;
     public int MaxVisibleCount => maxVisibleCount;
-    public int ActiveNotificationCount => activeNotifications.Count;
+    public int ActiveNotificationCount => activeSideToasts.Count;
+    public int MaxWorldFloatVisible => maxWorldFloatVisible;
+    public int ActiveWorldFloatCount => activeWorldFloats.Count;
     public bool HasItemDeltaToastPrefab => itemDeltaToastPrefab != null;
     public bool HasQuestPaperToastPrefab => questPaperToastPrefab != null;
+    public bool HasWorldFloatProfileDatabase => ResolveWorldFloatProfileDatabase();
 
     private void Awake()
     {
@@ -48,20 +68,32 @@ public class NotificationManager : MonoBehaviour
     private void Update()
     {
         float deltaTime = Time.unscaledDeltaTime;
-        for (int i = activeNotifications.Count - 1; i >= 0; i--)
+        for (int i = activeSideToasts.Count - 1; i >= 0; i--)
         {
-            ActiveNotification active = activeNotifications[i];
+            ActiveSideToast active = activeSideToasts[i];
             active.remainingTime -= deltaTime;
             if (active.remainingTime <= 0f)
-                RemoveAt(i);
+                RemoveSideToastAt(i);
         }
 
-        EnforceVisibleLimit();
+        for (int i = activeWorldFloats.Count - 1; i >= 0; i--)
+        {
+            ActiveWorldFloat active = activeWorldFloats[i];
+            active.elapsedTime += deltaTime;
+            active.view.ApplyProgress(active.elapsedTime / active.duration);
+
+            if (active.elapsedTime >= active.duration)
+                ReleaseWorldFloatAt(i);
+        }
+
+        EnforceSideToastVisibleLimit();
+        EnforceWorldFloatVisibleLimit();
     }
 
     private void OnValidate()
     {
         maxVisibleCount = Mathf.Max(1, maxVisibleCount);
+        maxWorldFloatVisible = Mathf.Max(1, maxWorldFloatVisible);
     }
 
     private void OnDestroy()
@@ -88,7 +120,7 @@ public class NotificationManager : MonoBehaviour
             return false;
         }
 
-        if (request.style == NotificationStyle.ItemDelta && request.amount == 0)
+        if (request.style == SideToastStyle.ItemDelta && request.amount == 0)
         {
             Debug.LogWarning($"[{nameof(NotificationManager)}] Ignored an ItemDelta notification with amount 0.", this);
             return false;
@@ -115,26 +147,75 @@ public class NotificationManager : MonoBehaviour
         NotificationToastUI toastUI = Instantiate(prefab, sideToastRoot);
         toastUI.Bind(request);
 
-        var active = new ActiveNotification
+        var active = new ActiveSideToast
         {
             request = request,
             toastUI = toastUI,
             remainingTime = request.duration,
         };
 
-        activeNotifications.Insert(insertionIndex, active);
+        activeSideToasts.Insert(insertionIndex, active);
         toastUI.transform.SetSiblingIndex(insertionIndex);
-        EnforceVisibleLimit();
+        EnforceSideToastVisibleLimit();
+        return true;
+    }
+
+    /// <summary>
+    /// Resolves a World Float Profile by enum key and displays its presentation at a world-space position.
+    /// Producers never serialize direct Profile references.
+    /// </summary>
+    public bool ShowWorldFloat(Key_WorldFloatProfilePP profileKey, WorldFloatRequest request)
+    {
+        if (profileKey == Key_WorldFloatProfilePP.None)
+        {
+            Debug.LogWarning($"[{nameof(NotificationManager)}] Ignored a World Float request with the None profile key.", this);
+            return false;
+        }
+
+        if (!ResolveWorldFloatProfileDatabase() ||
+            !worldFloatProfileDatabase.TryGetByEnum(profileKey, out WorldFloatProfileProperty profile) ||
+            profile == null)
+        {
+            Debug.LogError($"[{nameof(NotificationManager)}] No {nameof(WorldFloatProfileProperty)} found for key '{profileKey}'.", this);
+            return false;
+        }
+
+        if (profile.WorldFloatPrefab == null)
+        {
+            Debug.LogError($"[{nameof(NotificationManager)}] Profile '{profile.name}' has no {nameof(WorldFloatView)} Prefab.", profile);
+            return false;
+        }
+
+        if (worldFloatRoot == null)
+        {
+            Debug.LogError($"[{nameof(NotificationManager)}] {nameof(worldFloatRoot)} is not assigned.", this);
+            return false;
+        }
+
+        WorldFloatView view = GetWorldFloat(profile.WorldFloatPrefab);
+        view.transform.SetParent(worldFloatRoot, true);
+        view.gameObject.SetActive(true);
+        view.Bind(new WorldFloatDisplayInfo(profile, request));
+
+        activeWorldFloats.Add(new ActiveWorldFloat
+        {
+            prefab = profile.WorldFloatPrefab,
+            view = view,
+            elapsedTime = 0f,
+            duration = profile.Duration,
+        });
+
+        EnforceWorldFloatVisibleLimit();
         return true;
     }
 
     /// <summary>Returns a display-order snapshot: index 0 is the top-most notification.</summary>
     public List<NotificationActiveInfo> GetActiveNotifications()
     {
-        var result = new List<NotificationActiveInfo>(activeNotifications.Count);
-        for (int i = 0; i < activeNotifications.Count; i++)
+        var result = new List<NotificationActiveInfo>(activeSideToasts.Count);
+        for (int i = 0; i < activeSideToasts.Count; i++)
         {
-            ActiveNotification active = activeNotifications[i];
+            ActiveSideToast active = activeSideToasts[i];
             result.Add(new NotificationActiveInfo
             {
                 request = active.request,
@@ -148,18 +229,21 @@ public class NotificationManager : MonoBehaviour
     /// <summary>Debug-only convenience operation that removes all currently visible notifications.</summary>
     public void ClearAllNotificationsForDebug()
     {
-        for (int i = activeNotifications.Count - 1; i >= 0; i--)
-            RemoveAt(i);
+        for (int i = activeSideToasts.Count - 1; i >= 0; i--)
+            RemoveSideToastAt(i);
+
+        for (int i = activeWorldFloats.Count - 1; i >= 0; i--)
+            ReleaseWorldFloatAt(i);
     }
 
-    private NotificationToastUI GetToastPrefab(NotificationStyle style)
+    private NotificationToastUI GetToastPrefab(SideToastStyle style)
     {
         switch (style)
         {
-            case NotificationStyle.ItemDelta:
+            case SideToastStyle.ItemDelta:
                 return itemDeltaToastPrefab;
 
-            case NotificationStyle.QuestPaper:
+            case SideToastStyle.QuestPaper:
                 return questPaperToastPrefab;
 
             default:
@@ -169,34 +253,92 @@ public class NotificationManager : MonoBehaviour
 
     private int FindInsertionIndex(NotificationPriority priority)
     {
-        for (int i = 0; i < activeNotifications.Count; i++)
+        for (int i = 0; i < activeSideToasts.Count; i++)
         {
-            if (priority >= activeNotifications[i].request.priority)
+            if (priority >= activeSideToasts[i].request.priority)
                 return i;
         }
 
-        return activeNotifications.Count;
+        return activeSideToasts.Count;
     }
 
-    private void EnforceVisibleLimit()
+    private void EnforceSideToastVisibleLimit()
     {
         int limit = Mathf.Max(1, maxVisibleCount);
-        while (activeNotifications.Count > limit)
-            RemoveAt(activeNotifications.Count - 1);
+        while (activeSideToasts.Count > limit)
+            RemoveSideToastAt(activeSideToasts.Count - 1);
     }
 
-    private void RemoveAt(int index)
+    private void EnforceWorldFloatVisibleLimit()
     {
-        if (index < 0 || index >= activeNotifications.Count)
+        int limit = Mathf.Max(1, maxWorldFloatVisible);
+        while (activeWorldFloats.Count > limit)
+            ReleaseWorldFloatAt(0);
+    }
+
+    private void RemoveSideToastAt(int index)
+    {
+        if (index < 0 || index >= activeSideToasts.Count)
             return;
 
-        ActiveNotification active = activeNotifications[index];
-        activeNotifications.RemoveAt(index);
+        ActiveSideToast active = activeSideToasts[index];
+        activeSideToasts.RemoveAt(index);
 
         if (active.toastUI == null)
             return;
 
         active.toastUI.gameObject.SetActive(false);
         Destroy(active.toastUI.gameObject);
+    }
+
+    private WorldFloatView GetWorldFloat(WorldFloatView prefab)
+    {
+        if (worldFloatPools.TryGetValue(prefab, out Stack<WorldFloatView> pool))
+        {
+            while (pool.Count > 0)
+            {
+                WorldFloatView pooled = pool.Pop();
+                if (pooled != null)
+                    return pooled;
+            }
+        }
+
+        return Instantiate(prefab, worldFloatRoot);
+    }
+
+    private void ReleaseWorldFloatAt(int index)
+    {
+        if (index < 0 || index >= activeWorldFloats.Count)
+            return;
+
+        ActiveWorldFloat active = activeWorldFloats[index];
+        activeWorldFloats.RemoveAt(index);
+
+        if (active.view == null || active.prefab == null)
+            return;
+
+        active.view.gameObject.SetActive(false);
+        active.view.transform.SetParent(worldFloatRoot, false);
+
+        if (!worldFloatPools.TryGetValue(active.prefab, out Stack<WorldFloatView> pool))
+        {
+            pool = new Stack<WorldFloatView>();
+            worldFloatPools.Add(active.prefab, pool);
+        }
+
+        pool.Push(active.view);
+    }
+
+    private bool ResolveWorldFloatProfileDatabase()
+    {
+        if (worldFloatProfileDatabase != null)
+            return true;
+
+        PropertyDatabaseManager databaseManager = PropertyDatabaseManager.Instance;
+        if (databaseManager == null)
+            return false;
+
+        worldFloatProfileDatabase = databaseManager.GetDatabase<WorldFloatProfileDatabase>();
+        return worldFloatProfileDatabase != null;
     }
 }

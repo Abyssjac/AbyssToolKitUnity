@@ -23,6 +23,7 @@ public class MyGameSystem : MonoBehaviour
             if (prefab != null)
             {
                 Instantiate(prefab);
+                Debug.Log($"<color=yellow>[MyGameSystem] {prefab.name} created </color>");
             }
             else
             {

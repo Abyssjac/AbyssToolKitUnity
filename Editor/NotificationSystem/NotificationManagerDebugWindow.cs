@@ -10,6 +10,13 @@ public class NotificationManagerDebugWindow : DebugEditorWindow<NotificationMana
     private int itemTestAmount = 1;
     private NotificationPriority itemTestPriority = NotificationPriority.Low;
 
+    private Key_WorldFloatProfilePP worldFloatProfileKey = Key_WorldFloatProfilePP.NangClickGain;
+    private string worldFloatText = "+1";
+    private Sprite worldFloatIcon;
+    private Vector3 worldFloatPosition;
+    private Vector3 worldFloatNormal = Vector3.up;
+    private Camera worldFloatCamera;
+
     private string questTestTitle = "任务已接取";
     private string questTestDetail = "测试任务";
     private NotificationPriority questTestPriority = NotificationPriority.Normal;
@@ -32,6 +39,7 @@ public class NotificationManagerDebugWindow : DebugEditorWindow<NotificationMana
         DrawRuntimeSummary(manager);
         DrawItemDeltaTest(manager);
         DrawQuestPaperTest(manager);
+        DrawWorldFloatTest(manager);
         DrawActiveNotifications(manager);
     }
 
@@ -44,6 +52,8 @@ public class NotificationManagerDebugWindow : DebugEditorWindow<NotificationMana
         Row("Side Toast Root", manager.SideToastRoot != null ? manager.SideToastRoot.name : "<missing>");
         Row("ItemDelta Prefab", manager.HasItemDeltaToastPrefab ? "Assigned" : "<missing>");
         Row("QuestPaper Prefab", manager.HasQuestPaperToastPrefab ? "Assigned" : "<missing>");
+        Row("World Float Database", manager.HasWorldFloatProfileDatabase ? "Resolved" : "<missing>");
+        Row("World Float Count", $"{manager.ActiveWorldFloatCount} / {manager.MaxWorldFloatVisible}");
         Row("Default Duration", $"{NotificationRequest.DefaultDuration:0.0}s");
     }
 
@@ -88,6 +98,34 @@ public class NotificationManagerDebugWindow : DebugEditorWindow<NotificationMana
         }
     }
 
+    private void DrawWorldFloatTest(NotificationManager manager)
+    {
+        EditorGUILayout.Space(6);
+        Header("Send World Float Test");
+
+        worldFloatProfileKey = (Key_WorldFloatProfilePP)EditorGUILayout.EnumPopup("Profile Key", worldFloatProfileKey);
+        worldFloatText = EditorGUILayout.TextField("Text", worldFloatText);
+        worldFloatIcon = (Sprite)EditorGUILayout.ObjectField("Icon", worldFloatIcon, typeof(Sprite), false);
+        worldFloatPosition = EditorGUILayout.Vector3Field("World Position", worldFloatPosition);
+        worldFloatNormal = EditorGUILayout.Vector3Field("Surface Normal", worldFloatNormal);
+        worldFloatCamera = (Camera)EditorGUILayout.ObjectField("Presentation Camera", worldFloatCamera, typeof(Camera), true);
+
+        using (new EditorGUI.DisabledScope(worldFloatProfileKey == Key_WorldFloatProfilePP.None || string.IsNullOrWhiteSpace(worldFloatText)))
+        {
+            if (GUILayout.Button("Send World Float", GUILayout.Height(22)))
+            {
+                manager.ShowWorldFloat(
+                    worldFloatProfileKey,
+                    new WorldFloatRequest(
+                        worldFloatPosition,
+                        worldFloatText,
+                        worldFloatIcon,
+                        worldFloatCamera,
+                        worldFloatNormal));
+            }
+        }
+    }
+
     private void DrawActiveNotifications(NotificationManager manager)
     {
         EditorGUILayout.Space(6);
@@ -108,7 +146,7 @@ public class NotificationManagerDebugWindow : DebugEditorWindow<NotificationMana
             NotificationActiveInfo info = active[i];
             NotificationRequest request = info.request;
             string title = string.IsNullOrWhiteSpace(request.title) ? "<untitled>" : request.title;
-            string detail = request.style == NotificationStyle.ItemDelta
+            string detail = request.style == SideToastStyle.ItemDelta
                 ? $"{title} {(request.amount > 0 ? "+" : string.Empty)}{request.amount}"
                 : $"{title} | {request.detail}";
 

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 using TMPro;
 using JackyUtility;
@@ -6,22 +8,43 @@ public class DebugConsoleUI : MonoBehaviour
 {
     [SerializeField] private GameObject consolePanel;
     [SerializeField] private TMP_InputField inputField;
+    [Header("Suggestions")]
+    [SerializeField] private GameObject suggestionsPanel;
+    [SerializeField] private TextMeshProUGUI suggestionsText;
+    [SerializeField, Min(1)] private int maxSuggestionCount = 5;
     //[SerializeField] private TextMeshProUGUI logText;
     //[SerializeField] private int maxLogLines = 50;
     [SerializeField] private KeyCode toggleKey = KeyCode.BackQuote; // ~ key
 
     private bool isOpen;
+    private readonly List<DebugCommand> currentSuggestions = new();
+    private int selectedSuggestionIndex = -1;
 
     private void Start()
     {
         consolePanel.SetActive(false);
         isOpen = false;
 
+        if (suggestionsPanel != null)
+        {
+            suggestionsPanel.SetActive(false);
+        }
+
+        if (inputField != null)
+        {
+            inputField.onValueChanged.AddListener(RefreshSuggestions);
+        }
+
         //Application.logMessageReceived += OnLogMessageReceived;
     }
 
     private void OnDestroy()
     {
+        if (inputField != null)
+        {
+            inputField.onValueChanged.RemoveListener(RefreshSuggestions);
+        }
+
         //Application.logMessageReceived -= OnLogMessageReceived;
     }
 
@@ -32,7 +55,20 @@ public class DebugConsoleUI : MonoBehaviour
             ToggleConsole();
         }
 
-        if (isOpen && Input.GetKeyDown(KeyCode.Return))
+        if (!isOpen)
+        {
+            return;
+        }
+
+        if (Input.GetKeyDown(KeyCode.UpArrow))
+        {
+            MoveSuggestionSelection(-1);
+        }
+        else if (Input.GetKeyDown(KeyCode.DownArrow))
+        {
+            MoveSuggestionSelection(1);
+        }
+        else if (Input.GetKeyDown(KeyCode.Return))
         {
             SubmitCommand();
         }
@@ -48,7 +84,12 @@ public class DebugConsoleUI : MonoBehaviour
             inputField.text = "";
             inputField.ActivateInputField();
         }
-        DebugConsoleManager.Instance.InvokeOnConsoleToggled(isOpen);
+        else
+        {
+            ClearSuggestions();
+        }
+
+        DebugConsoleManager.Instance?.InvokeOnConsoleToggled(isOpen);
     }
 
     private void SubmitCommand()
@@ -58,10 +99,102 @@ public class DebugConsoleUI : MonoBehaviour
             return;
 
         //AppendLog($"> {input}");
-        DebugConsoleManager.Instance.ExecuteCommand(input);
+        DebugConsoleManager.Instance?.ExecuteCommand(input);
 
         inputField.text = "";
         inputField.ActivateInputField();
+    }
+
+    private void RefreshSuggestions(string input)
+    {
+        currentSuggestions.Clear();
+
+        DebugConsoleManager manager = DebugConsoleManager.Instance;
+        if (!isOpen || manager == null || string.IsNullOrWhiteSpace(input))
+        {
+            selectedSuggestionIndex = -1;
+            UpdateSuggestionsVisual();
+            return;
+        }
+
+        IReadOnlyList<DebugCommand> suggestions = manager.GetCommandSuggestions(input, maxSuggestionCount);
+        for (int index = 0; index < suggestions.Count; index++)
+        {
+            currentSuggestions.Add(suggestions[index]);
+        }
+
+        selectedSuggestionIndex = currentSuggestions.Count > 0 ? 0 : -1;
+        UpdateSuggestionsVisual();
+    }
+
+    private void MoveSuggestionSelection(int direction)
+    {
+        if (currentSuggestions.Count == 0)
+        {
+            return;
+        }
+
+        selectedSuggestionIndex = (selectedSuggestionIndex + direction + currentSuggestions.Count) % currentSuggestions.Count;
+        UpdateSuggestionsVisual();
+    }
+
+    private void ClearSuggestions()
+    {
+        currentSuggestions.Clear();
+        selectedSuggestionIndex = -1;
+        UpdateSuggestionsVisual();
+    }
+
+    private void UpdateSuggestionsVisual()
+    {
+        bool hasSuggestions = currentSuggestions.Count > 0;
+        if (suggestionsPanel != null)
+        {
+            suggestionsPanel.SetActive(hasSuggestions);
+        }
+
+        if (suggestionsText == null)
+        {
+            return;
+        }
+
+        if (!hasSuggestions)
+        {
+            suggestionsText.text = string.Empty;
+            return;
+        }
+
+        StringBuilder builder = new();
+        for (int index = 0; index < currentSuggestions.Count; index++)
+        {
+            DebugCommand command = currentSuggestions[index];
+            bool isSelected = index == selectedSuggestionIndex;
+            builder.Append(isSelected ? "<color=#FFD36A>›</color> <b>" : "<color=#8A8A8A>·</color> ");
+            builder.Append(EscapeRichText(command.CommandId));
+            if (isSelected)
+            {
+                builder.Append("</b>");
+            }
+
+            if (!string.IsNullOrWhiteSpace(command.CommandDescription))
+            {
+                builder.Append("  <color=#BDBDBD>— ");
+                builder.Append(EscapeRichText(command.CommandDescription));
+                builder.Append("</color>");
+            }
+
+            if (index < currentSuggestions.Count - 1)
+            {
+                builder.AppendLine();
+            }
+        }
+
+        suggestionsText.text = builder.ToString();
+    }
+
+    private static string EscapeRichText(string value)
+    {
+        return value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
     }
 
     //private void OnLogMessageReceived(string condition, string stackTrace, LogType type)

@@ -4,10 +4,11 @@ using UnityEngine;
 public enum NotificationChannel
 {
     SideToast = 0,
+    WorldFloat = 1,
 }
 
-/// <summary>Identifies which toast prefab renders a notification.</summary>
-public enum NotificationStyle
+/// <summary>Identifies which Side Toast prefab renders a notification.</summary>
+public enum SideToastStyle
 {
     ItemDelta = 0,
     QuestPaper = 1,
@@ -30,7 +31,7 @@ public class NotificationRequest
     public const float DefaultDuration = 3f;
 
     public NotificationChannel channel = NotificationChannel.SideToast;
-    public NotificationStyle style;
+    public SideToastStyle style;
     public NotificationPriority priority;
     public float duration = DefaultDuration;
 
@@ -48,7 +49,7 @@ public class NotificationRequest
         return new NotificationRequest
         {
             channel = NotificationChannel.SideToast,
-            style = NotificationStyle.ItemDelta,
+            style = SideToastStyle.ItemDelta,
             priority = priority,
             title = itemName,
             icon = icon,
@@ -64,7 +65,7 @@ public class NotificationRequest
         return new NotificationRequest
         {
             channel = NotificationChannel.SideToast,
-            style = NotificationStyle.QuestPaper,
+            style = SideToastStyle.QuestPaper,
             priority = priority,
             title = title,
             detail = detail,

@@ -37,14 +37,12 @@ public class SceneEntry
     [Tooltip("If true, GameSaveManager.Load() is called after entering this scene.")]
     public bool autoLoadAfterEntering = false;
 
-#if UNITY_EDITOR
-    [Header("Developer Hotkey (Editor only)")]
+    [Header("Scene Hotkeys")]
     [Tooltip("Modifier key held while pressing Hotkey to load this scene.")]
     public SceneHotkeyModifier modifier = SceneHotkeyModifier.None;
 
     [Tooltip("Key pressed (together with Modifier) to load this scene. Set to None to disable.")]
     public KeyCode hotkey = KeyCode.None;
-#endif
 }
 
 /// <summary>
@@ -80,11 +78,9 @@ public class MySceneManager : MonoBehaviour
     [Tooltip("Scene name of the main menu. Used by GoToMainMenu().")]
     [SerializeField] private string mainMenuSceneName = "S_MainMenu";
 
-#if UNITY_EDITOR
-    [Header("Developer Hotkeys (Editor only)")]
+    [Header("Developer Hotkeys")]
     [Tooltip("Master switch — disable to ignore all hotkeys without clearing the bindings.")]
     [SerializeField] private bool enableHotkeys = true;
-#endif
 
     private readonly HashSet<string> additiveSceneNames = new HashSet<string>();
 
@@ -114,10 +110,19 @@ public class MySceneManager : MonoBehaviour
 
     private void Update()
     {
-#if UNITY_EDITOR
         if (!enableHotkeys) return;
+
+        if (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt))
+        {
+            if (Input.GetKeyDown(KeyCode.R))
+            {
+                Debug.Log("[MySceneManager] Alt+R triggered -> reloading current scene.");
+                ReloadCurrentScene();
+                return;
+            }
+        }
+
         PollHotkeys();
-#endif
     }
 
     // ── Public API ───────────────────────────────────────────────────────────
@@ -349,7 +354,6 @@ public class MySceneManager : MonoBehaviour
         ));
     }
 
-#if UNITY_EDITOR
     private void PollHotkeys()
     {
         foreach (var entry in sceneEntries)
@@ -372,5 +376,4 @@ public class MySceneManager : MonoBehaviour
             SceneHotkeyModifier.Shift => Input.GetKey(KeyCode.LeftShift)    || Input.GetKey(KeyCode.RightShift),
             _                         => true   // SceneHotkeyModifier.None — no modifier required
         };
-#endif
 }
