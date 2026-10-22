@@ -9,9 +9,15 @@ namespace AbyssToolKitUnity.Utility
     /// </summary>
     public enum CustomUIComponentType
     {
-        Panel = 0,
-        Button = 1,
-        ScrollPanel = 2,
+        None = 0,
+        Panel = 1,
+        Button = 2,
+        ScrollMenu = 3,
+        Slot = 4,
+        Tab = 5,
+        Toggle = 6,
+        ProgressBar = 7,
+        Slider = 8,
     }
 
     /// <summary>
@@ -35,8 +41,8 @@ namespace AbyssToolKitUnity.Utility
 
     /// <summary>
     /// Per-project configuration for the fixed Custom UI Hierarchy creation
-    /// menu. Create exactly one asset of this type in the consuming project's
-    /// Assets folder and assign its Panel, Button and Scroll Panel Prefabs.
+    /// menu. Projects may create multiple libraries and choose the active one
+    /// in the Custom UI editor tools.
     /// </summary>
     [CreateAssetMenu(
         fileName = "CustomUIComponentLibrary",

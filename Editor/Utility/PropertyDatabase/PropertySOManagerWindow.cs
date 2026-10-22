@@ -79,7 +79,7 @@ namespace JackyUtility
         private Vector2 _scroll;
 
         // ────────────────────────────────────────────────────────────────────
-        [MenuItem("Jacky Tools/Property SO Manager")]
+        [MenuItem("AbyssTools/DBManagement/Property SO Manager")]
         public static void ShowWindow() =>
             GetWindow<PropertySOManagerWindow>("Property SO Manager").Show();
 

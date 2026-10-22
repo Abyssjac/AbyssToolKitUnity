@@ -21,7 +21,7 @@ public class NotificationManagerDebugWindow : DebugEditorWindow<NotificationMana
     private string questTestDetail = "测试任务";
     private NotificationPriority questTestPriority = NotificationPriority.Normal;
 
-    [MenuItem("Jacky Tools/Notification Manager")]
+    [MenuItem("AbyssTools/GeneralManager/Notification Manager")]
     public static void ShowWindow()
     {
         GetWindow<NotificationManagerDebugWindow>("Notification Manager Debug").Show();

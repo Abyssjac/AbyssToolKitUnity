@@ -24,7 +24,7 @@ namespace JackyUtility
         // ── Styles (lazy-init) ───────────────────────────────────────────────
         private GUIStyle _previewStyle;
 
-        [MenuItem("Jacky Tools/Database Generator")]
+        [MenuItem("AbyssTools/DBManagement/Database Generator")]
         public static void ShowWindow() =>
             GetWindow<DatabaseGeneratorWindow>("Database Generator").Show();
 

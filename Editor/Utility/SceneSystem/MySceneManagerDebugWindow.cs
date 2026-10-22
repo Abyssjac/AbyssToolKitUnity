@@ -10,7 +10,7 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public class MySceneManagerDebugWindow : EditorWindow
 {
-    [MenuItem("Jacky Tools/Scene Manager")]
+    [MenuItem("AbyssTools/GeneralManager/Scene Manager")]
     public static void ShowWindow() =>
         GetWindow<MySceneManagerDebugWindow>("Scene Manager").Show();
 

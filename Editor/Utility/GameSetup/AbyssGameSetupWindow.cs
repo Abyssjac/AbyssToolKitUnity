@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -30,7 +31,7 @@ public class AbyssGameSetupWindow : EditorWindow
     private const string MainMenuScenePath = ScenesFolderPath + "/S_MainMenu.unity";
     private const string MainGameScenePath = ScenesFolderPath + "/S_MainGame.unity";
 
-    [MenuItem("Jacky Tools/Game Setup")]
+    [MenuItem("AbyssTools/GameSetup")]
     public static void ShowWindow()
     {
         AbyssGameSetupWindow window = GetWindow<AbyssGameSetupWindow>("Game Setup");
@@ -62,7 +63,8 @@ public class AbyssGameSetupWindow : EditorWindow
             "The GameSystemSingleton Variant is placed in both S_MainMenu and S_MainGame so either scene can be run directly.",
             MessageType.None);
 
-        bool canCreate = CanCreateSetup();
+        List<string> setupIssues = GetSetupIssues();
+        bool canCreate = setupIssues.Count == 0;
         using (new EditorGUI.DisabledScope(!canCreate))
         {
             if (GUILayout.Button("Create Game Setup", GUILayout.Height(32f)))
@@ -72,7 +74,7 @@ public class AbyssGameSetupWindow : EditorWindow
         if (!canCreate)
         {
             EditorGUILayout.HelpBox(
-                "A required Package template is missing, or one or more target assets already exist. This tool only creates a new setup and does not overwrite existing assets.",
+                "Cannot create Game Setup:\n\n" + string.Join("\n\n", setupIssues),
                 MessageType.Warning);
         }
     }
@@ -85,13 +87,41 @@ public class AbyssGameSetupWindow : EditorWindow
 
     private static bool CanCreateSetup()
     {
-        return LoadPrefab(InitGameObjectPrefabPath) != null
-            && LoadPrefab(GameSystemSingletonPrefabPath) != null
-            && AssetDatabase.LoadAssetAtPath<SceneAsset>(MainMenuTemplateScenePath) != null
-            && !TargetPathExists(InitGameObjectVariantPath)
-            && !TargetPathExists(GameSystemSingletonVariantPath)
-            && !TargetPathExists(MainMenuScenePath)
-            && !TargetPathExists(MainGameScenePath);
+        return GetSetupIssues().Count == 0;
+    }
+
+    private static List<string> GetSetupIssues()
+    {
+        var issues = new List<string>();
+
+        AddMissingPrefabTemplateIssue(issues, InitGameObjectPrefabPath);
+        AddMissingPrefabTemplateIssue(issues, GameSystemSingletonPrefabPath);
+        AddMissingSceneTemplateIssue(issues, MainMenuTemplateScenePath);
+
+        AddExistingTargetIssue(issues, InitGameObjectVariantPath);
+        AddExistingTargetIssue(issues, GameSystemSingletonVariantPath);
+        AddExistingTargetIssue(issues, MainMenuScenePath);
+        AddExistingTargetIssue(issues, MainGameScenePath);
+
+        return issues;
+    }
+
+    private static void AddMissingPrefabTemplateIssue(List<string> issues, string assetPath)
+    {
+        if (LoadPrefab(assetPath) == null)
+            issues.Add($"Missing required Package template prefab: {assetPath}");
+    }
+
+    private static void AddMissingSceneTemplateIssue(List<string> issues, string assetPath)
+    {
+        if (AssetDatabase.LoadAssetAtPath<SceneAsset>(assetPath) == null)
+            issues.Add($"Missing required Package template scene: {assetPath}");
+    }
+
+    private static void AddExistingTargetIssue(List<string> issues, string assetPath)
+    {
+        if (TargetPathExists(assetPath))
+            issues.Add($"Target already exists (will not overwrite): {assetPath}");
     }
 
     private static void CreateGameSetup()
@@ -100,7 +130,7 @@ public class AbyssGameSetupWindow : EditorWindow
         {
             EditorUtility.DisplayDialog(
                 "Game Setup",
-                "Setup could not start because a required template is missing or a target asset already exists.",
+                "Setup could not start:\n\n" + string.Join("\n\n", GetSetupIssues()),
                 "OK");
             return;
         }
