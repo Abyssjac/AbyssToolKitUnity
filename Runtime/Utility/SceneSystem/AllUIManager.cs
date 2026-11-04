@@ -75,7 +75,7 @@ public class AllUIManager : MonoBehaviour
     {
         if (!IsUIInputEnabled) return;
 
-        if (Input.GetKeyDown(escapeKey))
+        if (AbyssKeyboardInput.GetKeyDown(escapeKey))
             HandleEscape();
     }
 

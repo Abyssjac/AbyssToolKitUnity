@@ -6,29 +6,25 @@ using UnityEngine;
 namespace JackyUtility
 {
     /// <summary>
-    /// Editor window that generates a matched Property + Database script pair
+    /// Generates a stable enum key, matching Property, and Database script set
     /// for the EnumStringKeyed database system.
-    /// Open via  Wasteland Tools > Database Generator.
     /// </summary>
     public class DatabaseGeneratorWindow : EditorWindow
     {
-        // ── Inputs ──────────────────────────────────────────────────────────
+        private static readonly string[] EnumStorageNames = { "int", "byte" };
+
         private string _enumName = "Key_NewPP";
         private string _propertyClassName = "NewProperty";
         private string _databaseClassName = "NewDatabase";
         private string _outputFolder = "Assets/NewToolKit";
-
-        // ── Scroll ──────────────────────────────────────────────────────────
+        private int _enumStorageIndex;
         private Vector2 _scroll;
-
-        // ── Styles (lazy-init) ───────────────────────────────────────────────
         private GUIStyle _previewStyle;
 
         [MenuItem("AbyssTools/DBManagement/Database Generator")]
         public static void ShowWindow() =>
             GetWindow<DatabaseGeneratorWindow>("Database Generator").Show();
 
-        // ── GUI ─────────────────────────────────────────────────────────────
         private void OnGUI()
         {
             _previewStyle = _previewStyle ?? new GUIStyle(EditorStyles.helpBox)
@@ -40,8 +36,6 @@ namespace JackyUtility
             };
 
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
-
-            // ── Inputs ──────────────────────────────────────────────────────
             EditorGUILayout.Space(6);
             EditorGUILayout.LabelField("Database Generator", EditorStyles.boldLabel);
             DrawSeparator();
@@ -49,37 +43,27 @@ namespace JackyUtility
             _enumName = EditorGUILayout.TextField("Enum Name", _enumName);
             _propertyClassName = EditorGUILayout.TextField("Property Class", _propertyClassName);
             _databaseClassName = EditorGUILayout.TextField("Database Class", _databaseClassName);
+            _enumStorageIndex = EditorGUILayout.Popup("Enum Storage", _enumStorageIndex, EnumStorageNames);
             _outputFolder = EditorGUILayout.TextField("Output Folder", _outputFolder);
 
-            EditorGUILayout.Space(4);
+            EditorGUILayout.HelpBox(
+                "int is the recommended default. Use byte only when a compact network/storage key is required (maximum 255 IDs).",
+                MessageType.Info);
 
-            // ── File name preview ───────────────────────────────────────────
+            EditorGUILayout.Space(4);
             EditorGUILayout.LabelField("Files that will be created:", EditorStyles.miniLabel);
-            EditorGUILayout.LabelField(
-                $"  {_outputFolder}/{_propertyClassName}.cs",
-                EditorStyles.miniLabel);
-            EditorGUILayout.LabelField(
-                $"  {_outputFolder}/{_databaseClassName}.cs",
-                EditorStyles.miniLabel);
+            EditorGUILayout.LabelField($"  {_outputFolder}/{_enumName}.cs", EditorStyles.miniLabel);
+            EditorGUILayout.LabelField($"  {_outputFolder}/{_propertyClassName}.cs", EditorStyles.miniLabel);
+            EditorGUILayout.LabelField($"  {_outputFolder}/{_databaseClassName}.cs", EditorStyles.miniLabel);
 
             DrawSeparator();
-
-            // ── Code preview ────────────────────────────────────────────────
-            EditorGUILayout.LabelField("Preview  ──  " + _propertyClassName + ".cs",
-                EditorStyles.boldLabel);
-            EditorGUILayout.TextArea(BuildPropertySource(), _previewStyle,
-                GUILayout.ExpandHeight(false));
-
-            EditorGUILayout.Space(4);
-            EditorGUILayout.LabelField("Preview  ──  " + _databaseClassName + ".cs",
-                EditorStyles.boldLabel);
-            EditorGUILayout.TextArea(BuildDatabaseSource(), _previewStyle,
-                GUILayout.ExpandHeight(false));
-
+            DrawPreview(_enumName + ".cs", BuildEnumSource());
+            DrawPreview(_propertyClassName + ".cs", BuildPropertySource());
+            DrawPreview(_databaseClassName + ".cs", BuildDatabaseSource());
             DrawSeparator();
 
-            // ── Validation warning ──────────────────────────────────────────
-            bool valid = IsInputValid(out string warning);
+            string warning;
+            bool valid = IsInputValid(out warning);
             if (!valid)
                 EditorGUILayout.HelpBox(warning, MessageType.Warning);
 
@@ -93,7 +77,13 @@ namespace JackyUtility
             EditorGUILayout.EndScrollView();
         }
 
-        // ── Validation ───────────────────────────────────────────────────────
+        private void DrawPreview(string fileName, string source)
+        {
+            EditorGUILayout.LabelField("Preview  --  " + fileName, EditorStyles.boldLabel);
+            EditorGUILayout.TextArea(source, _previewStyle, GUILayout.ExpandHeight(false));
+            EditorGUILayout.Space(4);
+        }
+
         private bool IsInputValid(out string warning)
         {
             if (string.IsNullOrWhiteSpace(_enumName))
@@ -117,10 +107,12 @@ namespace JackyUtility
             if (!IsValidIdentifier(_databaseClassName))
             { warning = $"'{_databaseClassName}' is not a valid C# identifier."; return false; }
 
-            if (!TryGetFamilyName(_propertyClassName, "Property", out string propertyFamily))
+            string propertyFamily;
+            if (!TryGetFamilyName(_propertyClassName, "Property", out propertyFamily))
             { warning = "Property Class must use the '<Family>Property' form."; return false; }
 
-            if (!TryGetFamilyName(_databaseClassName, "Database", out string databaseFamily))
+            string databaseFamily;
+            if (!TryGetFamilyName(_databaseClassName, "Database", out databaseFamily))
             { warning = "Database Class must use the '<Family>Database' form."; return false; }
 
             if (!string.Equals(propertyFamily, databaseFamily, StringComparison.Ordinal))
@@ -134,54 +126,63 @@ namespace JackyUtility
             return true;
         }
 
-        private static bool IsValidIdentifier(string s)
+        private static bool IsValidIdentifier(string value)
         {
-            if (string.IsNullOrEmpty(s)) return false;
-            if (!char.IsLetter(s[0]) && s[0] != '_') return false;
-            for (int i = 1; i < s.Length; i++)
-                if (!char.IsLetterOrDigit(s[i]) && s[i] != '_') return false;
+            if (string.IsNullOrEmpty(value)) return false;
+            if (!char.IsLetter(value[0]) && value[0] != '_') return false;
+            for (int index = 1; index < value.Length; index++)
+                if (!char.IsLetterOrDigit(value[index]) && value[index] != '_') return false;
             return true;
         }
 
-        private static bool TryGetFamilyName(string className, string requiredSuffix, out string familyName)
+        private static bool TryGetFamilyName(string className, string suffix, out string familyName)
         {
             familyName = null;
             if (string.IsNullOrWhiteSpace(className) ||
-                !className.EndsWith(requiredSuffix, StringComparison.Ordinal))
+                !className.EndsWith(suffix, StringComparison.Ordinal))
                 return false;
 
-            familyName = className.Substring(0, className.Length - requiredSuffix.Length);
+            familyName = className.Substring(0, className.Length - suffix.Length);
             return IsValidIdentifier(familyName);
         }
 
-        // ── Code builders ────────────────────────────────────────────────────
-        private string BuildPropertySource()
+        private string BuildEnumSource()
         {
-            TryGetFamilyName(_propertyClassName, "Property", out string familyName);
-            string propertyFileName = familyName + "PP_";
-            string lines = string.Join("\n", new[]
+            string storageSuffix = _enumStorageIndex == 1 ? " : byte" : string.Empty;
+            return string.Join("\n", new[]
             {
-                "using JackyUtility;",
-                "using UnityEngine;",
-                "",
-                $"public enum {_enumName}",
+                "// PropertySOManager Enum Source",
+                "// Stable IDs: never renumber existing values or reuse reserved values.",
+                $"public enum {_enumName}{storageSuffix}",
                 "{",
                 "    None = 0,",
                 "}",
+            });
+        }
+
+        private string BuildPropertySource()
+        {
+            string familyName;
+            TryGetFamilyName(_propertyClassName, "Property", out familyName);
+            string propertyFileName = familyName + "PP_";
+            return string.Join("\n", new[]
+            {
+                "using JackyUtility;",
+                "using UnityEngine;",
                 "",
                 $"[CreateAssetMenu(fileName = \"{propertyFileName}\", menuName = \"AllProperties/{_propertyClassName}\")]",
                 $"public class {_propertyClassName} : EnumStringKeyedProperty<{_enumName}>",
                 "{",
                 "}",
             });
-            return lines;
         }
 
         private string BuildDatabaseSource()
         {
-            TryGetFamilyName(_databaseClassName, "Database", out string familyName);
+            string familyName;
+            TryGetFamilyName(_databaseClassName, "Database", out familyName);
             string databaseFileName = familyName + "DB_";
-            string lines = string.Join("\n", new[]
+            return string.Join("\n", new[]
             {
                 "using JackyUtility;",
                 "using UnityEngine;",
@@ -189,63 +190,55 @@ namespace JackyUtility
                 $"[CreateAssetMenu(fileName = \"{databaseFileName}\", menuName = \"AllPropertyDatabases/{_databaseClassName}\")]",
                 $"public class {_databaseClassName} : EnumStringKeyedDatabase<{_propertyClassName}, {_enumName}>",
                 "{",
+                "#if UNITY_EDITOR",
                 "    [ContextMenu(\"Collect Entries From Folder\")]",
                 "    private void CollectEntriesFromFolder()",
                 "    {",
                 "        base.EditorCollectFromFolder();",
                 "    }",
+                "#endif",
                 "}",
             });
-            return lines;
         }
 
-        // ── File generation ──────────────────────────────────────────────────
         private void GenerateFiles()
         {
             string folder = _outputFolder.TrimEnd('/');
-            string propPath = folder + "/" + _propertyClassName + ".cs";
-            string dbPath = folder + "/" + _databaseClassName + ".cs";
+            string enumPath = folder + "/" + _enumName + ".cs";
+            string propertyPath = folder + "/" + _propertyClassName + ".cs";
+            string databasePath = folder + "/" + _databaseClassName + ".cs";
+            string[] paths = { enumPath, propertyPath, databasePath };
 
-            // Overwrite guard
-            bool propExists = File.Exists(propPath);
-            bool dbExists = File.Exists(dbPath);
-
-            if (propExists || dbExists)
+            string existing = string.Join("\n", Array.FindAll(paths, File.Exists));
+            if (!string.IsNullOrEmpty(existing))
             {
-                string existing = (propExists ? propPath + "\n" : "") +
-                                  (dbExists ? dbPath : "");
                 bool overwrite = EditorUtility.DisplayDialog(
                     "File Already Exists",
                     $"The following file(s) already exist:\n\n{existing}\n\nOverwrite?",
                     "Overwrite", "Cancel");
-
                 if (!overwrite) return;
             }
 
-            // Ensure directory
             if (!Directory.Exists(folder))
                 Directory.CreateDirectory(folder);
 
-            // Write files
-            File.WriteAllText(propPath, BuildPropertySource());
-            File.WriteAllText(dbPath, BuildDatabaseSource());
-
+            File.WriteAllText(enumPath, BuildEnumSource());
+            File.WriteAllText(propertyPath, BuildPropertySource());
+            File.WriteAllText(databasePath, BuildDatabaseSource());
             AssetDatabase.Refresh();
 
-            Debug.Log($"[DatabaseGenerator] Created:\n  {propPath}\n  {dbPath}");
-
+            Debug.Log($"[DatabaseGenerator] Created:\n  {enumPath}\n  {propertyPath}\n  {databasePath}");
             EditorUtility.DisplayDialog(
                 "Done",
-                $"Generated:\n  {propPath}\n  {dbPath}\n\nWaiting for Unity to compile...",
+                $"Generated:\n  {enumPath}\n  {propertyPath}\n  {databasePath}\n\nWaiting for Unity to compile...",
                 "OK");
         }
 
-        // ── Helpers ──────────────────────────────────────────────────────────
         private static void DrawSeparator()
         {
             EditorGUILayout.Space(4);
-            Rect r = EditorGUILayout.GetControlRect(false, 1f);
-            EditorGUI.DrawRect(r, new Color(0.5f, 0.5f, 0.5f, 1f));
+            Rect rect = EditorGUILayout.GetControlRect(false, 1f);
+            EditorGUI.DrawRect(rect, new Color(0.5f, 0.5f, 0.5f, 1f));
             EditorGUILayout.Space(4);
         }
     }

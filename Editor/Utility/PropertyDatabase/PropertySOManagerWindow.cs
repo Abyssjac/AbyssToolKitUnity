@@ -8,26 +8,25 @@ namespace JackyUtility
 {
     /// <summary>
     /// Editor window for managing Property ScriptableObjects in the EnumStringKeyed system.
-    /// Open via  Wasteland Tools > Property SO Manager.
+    /// Open via AbyssTools > DBManagement > Property SO Manager.
     ///
     /// Features:
     ///   Current Entries – always-visible foldout showing Database entries
     ///   Open            – select an existing SO by enum key and open it in the Inspector
-    ///   Create          – pick an enum key, fill details, create SO and auto-add to Database
+    ///   Create New SO   – batch-create enum keys and matching SO assets
     ///   Manage          – add / remove SO entries from a Database by enum key or drag-in
     ///   Validate        – scan a folder and report duplicate enum keys
     /// </summary>
-    public class PropertySOManagerWindow : EditorWindow
+    public partial class PropertySOManagerWindow : EditorWindow
     {
         // ── Shared ───────────────────────────────────────────────────────────
-        private ScriptableObject _databaseSO;
+        [SerializeField] private ScriptableObject _databaseSO;
         private Type             _entryType;   // TEntry  e.g. NPCProperty
         private Type             _enumType;    // TEnum   e.g. Key_NPC
 
         // ── Foldout states ───────────────────────────────────────────────────
         private bool _foldEntries  = true;
         private bool _foldOpen     = true;
-        private bool _foldCreate   = false;
         private bool _foldManage   = false;
         private bool _foldValidate = false;
 
@@ -52,15 +51,6 @@ namespace JackyUtility
         private int[]    _openEnumInts;
         private bool[]   _openHasSO;
         private string[] _openDisplayLabels;
-
-        // ── Create tab ───────────────────────────────────────────────────────
-        private int      _createEnumIndex     = 0;
-        private string[] _createEnumNames;
-        private int[]    _createEnumInts;
-        private bool[]   _createHasSO;
-        private string[] _createDisplayLabels;
-        private string   _createSOName        = "";
-        private string   _createStringKey     = "";
 
         // ── Validate tab ─────────────────────────────────────────────────────
         private List<string> _validateResults = new List<string>();
@@ -126,12 +116,15 @@ namespace JackyUtility
             DrawSeparator();
             DrawSharedScanControls();
             DrawSeparator();
+            DrawDatabaseOverviewSection();
+            DrawSeparator();
+            DrawCreateNewSOSection();
+            DrawSeparator();
 
             // ── Foldout sections ─────────────────────────────────────────────
             DrawEntriesSection();
             DrawSeparator();
             DrawOpenSection();
-            DrawCreateSection();
             DrawManageSection();
             DrawValidateSection();
 
@@ -254,65 +247,6 @@ namespace JackyUtility
                 else
                 {
                     EditorGUILayout.HelpBox("Choose a valid shared scan folder, then refresh the scan.", MessageType.None);
-                }
-
-                EditorGUI.indentLevel--;
-            }
-            EditorGUILayout.EndFoldoutHeaderGroup();
-        }
-
-        // ════════════════════════════════════════════════════════════════════
-        // Create
-        // ════════════════════════════════════════════════════════════════════
-        private void DrawCreateSection()
-        {
-            _foldCreate = EditorGUILayout.BeginFoldoutHeaderGroup(_foldCreate, "Create");
-            if (_foldCreate)
-            {
-                EditorGUI.indentLevel++;
-
-                // Enum key dropdown
-                if (_createEnumNames != null && _createEnumNames.Length > 0)
-                {
-                    _createEnumIndex = Mathf.Clamp(_createEnumIndex, 0, _createDisplayLabels.Length - 1);
-                    _createEnumIndex = EditorGUILayout.Popup("Enum Key", _createEnumIndex, _createDisplayLabels);
-
-                    bool hasSO = _createHasSO != null
-                              && _createEnumIndex < _createHasSO.Length
-                              && _createHasSO[_createEnumIndex];
-
-                    if (hasSO)
-                        EditorGUILayout.HelpBox(
-                            "An SO with this enum key already exists in the scan folder.",
-                            MessageType.Warning);
-                }
-                else
-                {
-                    EditorGUILayout.HelpBox("Choose a valid shared scan folder, then refresh the scan.", MessageType.None);
-                }
-
-                DrawSeparator();
-
-                // Asset details
-                _createSOName    = EditorGUILayout.TextField("Asset File Name", _createSOName);
-                _createStringKey = EditorGUILayout.TextField("String Key",      _createStringKey);
-
-                EditorGUILayout.LabelField("Output Folder", _sharedScanFolder);
-
-                bool createValid = _createEnumNames != null
-                                && _createEnumNames.Length > 0
-                                && !string.IsNullOrWhiteSpace(_createSOName)
-                                && AssetDatabase.IsValidFolder(_sharedScanFolder);
-
-                if (!createValid)
-                    EditorGUILayout.HelpBox(
-                        "Refresh the shared scan, then fill Asset File Name. New assets are created in the shared scan folder.",
-                        MessageType.Warning);
-
-                using (new EditorGUI.DisabledScope(!createValid))
-                {
-                    if (GUILayout.Button("Create SO Asset", GUILayout.Height(26)))
-                        CreateSOAsset();
                 }
 
                 EditorGUI.indentLevel--;
@@ -500,6 +434,7 @@ namespace JackyUtility
             }
 
             RefreshSharedCache();
+            RefreshEnumSource();
         }
 
         // ════════════════════════════════════════════════════════════════════
@@ -524,94 +459,6 @@ namespace JackyUtility
                 return;
             }
             Debug.LogWarning($"[PropertySOManager] No cached asset found for int key {enumIntValue} in {_sharedScanFolder}");
-        }
-
-        // ════════════════════════════════════════════════════════════════════
-        // Logic — Create
-        // ════════════════════════════════════════════════════════════════════
-        private void RefreshCreateEnumList()
-        {
-            if (_enumType == null) return;
-            BuildEnumLists(
-                out _createEnumNames, out _createEnumInts,
-                out _createHasSO, out _createDisplayLabels);
-            _createEnumIndex = 0;
-        }
-
-        private void CreateSOAsset()
-        {
-            if (_entryType == null)
-            {
-                EditorUtility.DisplayDialog("Error",
-                    "Entry type is not resolved. Re-drag the Database SO.", "OK");
-                return;
-            }
-
-            if (_createEnumNames == null || _createEnumIndex >= _createEnumNames.Length)
-            {
-                EditorUtility.DisplayDialog("Error", "No enum key selected. Press Scan first.", "OK");
-                return;
-            }
-
-            string enumMemberName = _createEnumNames[_createEnumIndex];
-            int    enumIntValue   = _createEnumInts[_createEnumIndex];
-
-            // Duplicate SO warning
-            if (_createHasSO != null && _createHasSO[_createEnumIndex])
-            {
-                bool proceed = EditorUtility.DisplayDialog(
-                    "Duplicate Warning",
-                    $"An SO with key '{enumMemberName}' already exists in '{_sharedScanFolder}'.\n" +
-                    "Create another one anyway?",
-                    "Create", "Cancel");
-                if (!proceed) return;
-            }
-
-            string folder = _sharedScanFolder.TrimEnd('/');
-
-            string assetPath = $"{folder}/{_createSOName}.asset";
-            if (File.Exists(assetPath))
-            {
-                bool overwrite = EditorUtility.DisplayDialog("File Exists",
-                    $"{assetPath} already exists. Overwrite?", "Overwrite", "Cancel");
-                if (!overwrite) return;
-            }
-
-            var instance = ScriptableObject.CreateInstance(_entryType);
-            AssetDatabase.CreateAsset(instance, assetPath);
-
-            var serialized    = new SerializedObject(instance);
-            var enumKeyProp   = serialized.FindProperty("enumKey");
-            var stringKeyProp = serialized.FindProperty("stringKey");
-
-            if (enumKeyProp != null)
-            {
-                enumKeyProp.intValue = enumIntValue;
-                serialized.ApplyModifiedPropertiesWithoutUndo();
-            }
-            if (stringKeyProp != null && !string.IsNullOrEmpty(_createStringKey))
-            {
-                stringKeyProp.stringValue = _createStringKey;
-                serialized.ApplyModifiedPropertiesWithoutUndo();
-            }
-
-            EditorUtility.SetDirty(instance);
-            AssetDatabase.SaveAssets();
-
-            AddAssetToSharedCache(instance);
-            RefreshOpenEnumList();
-            RefreshCreateEnumList();
-
-            // Auto-add to Database
-            ManageAddSO(instance);
-
-            AssetDatabase.Refresh();
-            EditorGUIUtility.PingObject(instance);
-            Selection.activeObject = instance;
-
-            Debug.Log($"[PropertySOManager] Created {_entryType.Name} at {assetPath}");
-            EditorUtility.DisplayDialog("Done",
-                $"Created and added to Database:\n  {assetPath}", "OK");
         }
 
         // ════════════════════════════════════════════════════════════════════
@@ -708,69 +555,31 @@ namespace JackyUtility
 
         private void ManageAddSO(ScriptableObject so)
         {
-            if (_databaseSO == null || so == null) return;
-
-            var serialized  = new SerializedObject(_databaseSO);
-            var entriesProp = serialized.FindProperty("entries");
-            if (entriesProp == null) return;
-
-            for (int i = 0; i < entriesProp.arraySize; i++)
+            if (!PropertyDatabaseEntryEditorService.TryAdd(_databaseSO, so, out string message))
             {
-                if (entriesProp.GetArrayElementAtIndex(i).objectReferenceValue == so)
-                {
-                    Debug.Log($"[PropertySOManager] {so.name} is already in the database.");
-                    return;
-                }
+                Debug.Log($"[PropertySOManager] {message}");
+                return;
             }
 
-            entriesProp.arraySize++;
-            entriesProp.GetArrayElementAtIndex(entriesProp.arraySize - 1).objectReferenceValue = so;
-            SortEntriesProperty(entriesProp);
-            serialized.ApplyModifiedProperties();
-            EditorUtility.SetDirty(_databaseSO);
-            AssetDatabase.SaveAssets();
-
             if (_manageEnumNames != null) RefreshManageList();
-            Debug.Log($"[PropertySOManager] Added {so.name} to {_databaseSO.name}");
+            Debug.Log($"[PropertySOManager] {message}");
         }
 
         private void ManageRemoveSO(ScriptableObject so)
         {
-            if (_databaseSO == null || so == null) return;
-
-            var serialized  = new SerializedObject(_databaseSO);
-            var entriesProp = serialized.FindProperty("entries");
-            if (entriesProp == null) return;
-
-            for (int i = 0; i < entriesProp.arraySize; i++)
+            if (!PropertyDatabaseEntryEditorService.TryRemove(_databaseSO, so, out string message))
             {
-                if (entriesProp.GetArrayElementAtIndex(i).objectReferenceValue == so)
-                {
-                    entriesProp.DeleteArrayElementAtIndex(i);
-                    if (i < entriesProp.arraySize &&
-                        entriesProp.GetArrayElementAtIndex(i).objectReferenceValue == null)
-                        entriesProp.DeleteArrayElementAtIndex(i);
-
-                    serialized.ApplyModifiedProperties();
-                    EditorUtility.SetDirty(_databaseSO);
-                    AssetDatabase.SaveAssets();
-
-                    if (_manageEnumNames != null) RefreshManageList();
-                    Debug.Log($"[PropertySOManager] Removed {so.name} from {_databaseSO.name}");
-                    return;
-                }
+                Debug.LogWarning($"[PropertySOManager] {message}");
+                return;
             }
+
+            if (_manageEnumNames != null) RefreshManageList();
+            Debug.Log($"[PropertySOManager] {message}");
         }
 
         private bool IsSoInDatabase(ScriptableObject so)
         {
-            if (_databaseSO == null || so == null) return false;
-            var serialized  = new SerializedObject(_databaseSO);
-            var entriesProp = serialized.FindProperty("entries");
-            if (entriesProp == null) return false;
-            for (int i = 0; i < entriesProp.arraySize; i++)
-                if (entriesProp.GetArrayElementAtIndex(i).objectReferenceValue == so) return true;
-            return false;
+            return PropertyDatabaseEntryEditorService.Contains(_databaseSO, so);
         }
 
         private HashSet<int> GetDatabaseEntryInts()
@@ -786,39 +595,6 @@ namespace JackyUtility
                     result.Add(GetEnumIntFromSO(so));
             }
             return result;
-        }
-
-        private void SortEntriesProperty(SerializedProperty entriesProp)
-        {
-            int count = entriesProp.arraySize;
-            if (count <= 1) return;
-
-            var pairs = new List<(int idx, int val)>(count);
-            for (int i = 0; i < count; i++)
-            {
-                var obj = entriesProp.GetArrayElementAtIndex(i).objectReferenceValue;
-                int val = obj is ScriptableObject so ? GetEnumIntFromSO(so) : 0;
-                pairs.Add((i, val));
-            }
-            pairs.Sort((a, b) => a.val.CompareTo(b.val));
-
-            bool sorted = true;
-            for (int i = 0; i < count; i++)
-                if (pairs[i].idx != i) { sorted = false; break; }
-            if (sorted) return;
-
-            for (int i = 0; i < count - 1; i++)
-            {
-                if (pairs[i].idx == i) continue;
-                int cur = -1;
-                for (int j = i + 1; j < count; j++)
-                    if (pairs[j].idx == i) { cur = j; break; }
-                if (cur < 0) continue;
-                entriesProp.MoveArrayElement(cur, i);
-                var tmp = pairs[cur];
-                pairs.RemoveAt(cur);
-                pairs.Insert(i, tmp);
-            }
         }
 
         // ════════════════════════════════════════════════════════════════════
@@ -847,7 +623,6 @@ namespace JackyUtility
 
             _hasScannedSharedFolder = true;
             RefreshOpenEnumList();
-            RefreshCreateEnumList();
             RefreshManageList();
         }
 
@@ -861,11 +636,6 @@ namespace JackyUtility
             _openEnumInts = null;
             _openHasSO = null;
             _openDisplayLabels = null;
-
-            _createEnumNames = null;
-            _createEnumInts = null;
-            _createHasSO = null;
-            _createDisplayLabels = null;
 
             _manageEnumNames = null;
             _manageEnumInts = null;

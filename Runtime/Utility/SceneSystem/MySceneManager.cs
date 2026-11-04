@@ -112,9 +112,9 @@ public class MySceneManager : MonoBehaviour
     {
         if (!enableHotkeys) return;
 
-        if (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt))
+        if (AbyssKeyboardInput.GetKey(KeyCode.LeftAlt) || AbyssKeyboardInput.GetKey(KeyCode.RightAlt))
         {
-            if (Input.GetKeyDown(KeyCode.R))
+            if (AbyssKeyboardInput.GetKeyDown(KeyCode.R))
             {
                 Debug.Log("[MySceneManager] Alt+R triggered -> reloading current scene.");
                 ReloadCurrentScene();
@@ -359,7 +359,7 @@ public class MySceneManager : MonoBehaviour
         foreach (var entry in sceneEntries)
         {
             if (entry.hotkey == KeyCode.None) continue;
-            if (!Input.GetKeyDown(entry.hotkey)) continue;
+            if (!AbyssKeyboardInput.GetKeyDown(entry.hotkey)) continue;
             if (!IsModifierHeld(entry.modifier)) continue;
 
             Debug.Log($"[MySceneManager] Hotkey triggered → {entry.displayName}");
@@ -371,9 +371,9 @@ public class MySceneManager : MonoBehaviour
     private static bool IsModifierHeld(SceneHotkeyModifier modifier) =>
         modifier switch
         {
-            SceneHotkeyModifier.Ctrl  => Input.GetKey(KeyCode.LeftControl)  || Input.GetKey(KeyCode.RightControl),
-            SceneHotkeyModifier.Alt   => Input.GetKey(KeyCode.LeftAlt)      || Input.GetKey(KeyCode.RightAlt),
-            SceneHotkeyModifier.Shift => Input.GetKey(KeyCode.LeftShift)    || Input.GetKey(KeyCode.RightShift),
+            SceneHotkeyModifier.Ctrl  => AbyssKeyboardInput.GetKey(KeyCode.LeftControl)  || AbyssKeyboardInput.GetKey(KeyCode.RightControl),
+            SceneHotkeyModifier.Alt   => AbyssKeyboardInput.GetKey(KeyCode.LeftAlt)      || AbyssKeyboardInput.GetKey(KeyCode.RightAlt),
+            SceneHotkeyModifier.Shift => AbyssKeyboardInput.GetKey(KeyCode.LeftShift)    || AbyssKeyboardInput.GetKey(KeyCode.RightShift),
             _                         => true   // SceneHotkeyModifier.None — no modifier required
         };
 }

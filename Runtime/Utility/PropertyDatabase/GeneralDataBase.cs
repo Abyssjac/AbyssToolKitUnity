@@ -17,6 +17,12 @@ namespace JackyUtility
 
         public TEnum EnumKey => enumKey;
         public string StringKey => stringKey;
+
+        protected void SetKeys(TEnum key, string keyString)
+        {
+            enumKey = key;
+            stringKey = keyString;
+        }
     }
 
     public abstract class EnumStringKeyedDatabase<TEntry, TEnum> : ScriptableObject
@@ -141,6 +147,38 @@ namespace JackyUtility
         {
             Debug.Log($"[{GetType().Name}] Test Void called. This is just a placeholder for testing context menu.");
         }
+
+        /// <summary>
+        /// Editor-only: adds one entry while preserving the same ordering and
+        /// dictionary state used by a folder collection.
+        /// </summary>
+        protected void EditorRegisterEntry(TEntry entry)
+        {
+            if (entry == null || entries.Contains(entry))
+                return;
+
+            entries.Add(entry);
+            entries.Sort((a, b) =>
+                Comparer<TEnum>.Default.Compare(a.EnumKey, b.EnumKey));
+            InitializeDictionaries();
+            UnityEditor.EditorUtility.SetDirty(this);
+        }
+
+        /// <summary>
+        /// Editor-only counterpart to <see cref="EditorRegisterEntry"/>.
+        /// It removes only the supplied entry, preserving the database asset
+        /// and all remaining key mappings.
+        /// </summary>
+        protected bool EditorUnregisterEntry(TEntry entry)
+        {
+            if (entry == null || !entries.Remove(entry))
+                return false;
+
+            InitializeDictionaries();
+            UnityEditor.EditorUtility.SetDirty(this);
+            return true;
+        }
 #endif
     }
+
 }

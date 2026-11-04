@@ -50,7 +50,7 @@ public class DebugConsoleUI : MonoBehaviour
 
     private void Update()
     {
-        if (Input.GetKeyDown(toggleKey))
+        if (AbyssKeyboardInput.GetKeyDown(toggleKey))
         {
             ToggleConsole();
         }
@@ -60,15 +60,15 @@ public class DebugConsoleUI : MonoBehaviour
             return;
         }
 
-        if (Input.GetKeyDown(KeyCode.UpArrow))
+        if (AbyssKeyboardInput.GetKeyDown(KeyCode.UpArrow))
         {
             MoveSuggestionSelection(-1);
         }
-        else if (Input.GetKeyDown(KeyCode.DownArrow))
+        else if (AbyssKeyboardInput.GetKeyDown(KeyCode.DownArrow))
         {
             MoveSuggestionSelection(1);
         }
-        else if (Input.GetKeyDown(KeyCode.Return))
+        else if (AbyssKeyboardInput.GetKeyDown(KeyCode.Return))
         {
             SubmitCommand();
         }
