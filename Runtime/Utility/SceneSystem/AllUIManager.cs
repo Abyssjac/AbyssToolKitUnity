@@ -110,6 +110,11 @@ public class AllUIManager : MonoBehaviour
 
         if (openType == PanelOpenType.Override)
         {
+            foreach (var panel in _panelStack) if (!CanClose(panel.Owner)) return;
+        }
+        else if (openType == PanelOpenType.Stack && _panelStack.Count > 0 && !CanClose(_panelStack.Peek().Owner)) return;
+        if (openType == PanelOpenType.Override)
+        {
             CloseAllPanels();
         }
         else if (openType == PanelOpenType.Stack)
@@ -194,6 +199,7 @@ public class AllUIManager : MonoBehaviour
     {
         if (_panelStack.Count == 0) return;
 
+        if (!CanClose(_panelStack.Peek().Owner)) return;
         PanelStackEntry top = _panelStack.Pop();
         InvokeClose(top.Owner);
 
@@ -229,6 +235,8 @@ public class AllUIManager : MonoBehaviour
         owner.OnPanelOpenRequested();
         OnPanelOpened?.Invoke(owner, openType);
     }
+
+    private static bool CanClose(IGeneralPanelOwner owner) => !(owner is IGeneralPanelCloseGuard guard) || guard.CanClosePanel();
 
     private void InvokeClose(IGeneralPanelOwner owner)
     {

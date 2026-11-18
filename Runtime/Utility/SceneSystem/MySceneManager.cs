@@ -232,6 +232,7 @@ public class MySceneManager : MonoBehaviour
 
     private void TryAutoSave()
     {
+        if (GameSaveManager.Instance != null && GameSaveManager.Instance.Backend != null) return;
         string currentSceneName = GetCurrentSceneName();
         if (!ShouldAutoSaveBeforeLeaving(currentSceneName)) return;
 
@@ -261,6 +262,7 @@ public class MySceneManager : MonoBehaviour
 
     private void ScheduleAutoLoadForScene(string sceneName)
     {
+        if (GameSaveManager.Instance != null && GameSaveManager.Instance.Backend != null) return;
         if (!ShouldAutoLoadAfterEntering(sceneName)) return;
         StartCoroutine(AutoLoadAfterSceneReady(sceneName));
     }
@@ -270,6 +272,7 @@ public class MySceneManager : MonoBehaviour
         yield return null;
 
         if (SceneManager.GetActiveScene().name != sceneName) yield break;
+        if (GameSaveManager.Instance != null && GameSaveManager.Instance.Backend != null) yield break;
 
         if (GameSaveManager.Instance == null)
         {

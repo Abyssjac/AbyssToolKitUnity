@@ -33,6 +33,26 @@ public class GameSaveManager : MonoBehaviour
 
     private readonly List<IGameSavable> savables = new List<IGameSavable>();
 
+    public IGameSaveBackend Backend { get; set; }
+    public GameSaveData CaptureSections()
+    {
+        var data = new GameSaveData { saveVersion = saveVersion, savedAt = DateTime.UtcNow.ToString("O") };
+        var keys = new HashSet<string>();
+        foreach (var savable in GetSortedSavables())
+        {
+            if (string.IsNullOrWhiteSpace(savable.SaveKey) || !keys.Add(savable.SaveKey))
+                throw new InvalidOperationException("Empty or duplicate save key: " + savable.SaveKey);
+            data.sections.Add(new GameSaveSection { key=savable.SaveKey, version=savable.SaveVersion, json=savable.CaptureSaveJson() });
+        }
+        return data;
+    }
+    public void RestoreSections(GameSaveData data)
+    {
+        var sections = (data?.sections ?? new List<GameSaveSection>()).ToDictionary(s => s.key);
+        foreach (var savable in GetSortedSavables())
+            if (sections.TryGetValue(savable.SaveKey, out var section)) savable.RestoreSaveJson(section.json);
+            else savable.OnNoSaveData();
+    }
     public int RegisteredSavableCount => savables.Count;
 
     protected virtual void Awake()
@@ -81,6 +101,7 @@ public class GameSaveManager : MonoBehaviour
 
     public void Save()
     {
+        if (Backend != null) { Backend.Save(); return; }
         var data = new GameSaveData
         {
             saveVersion = saveVersion,
@@ -132,6 +153,7 @@ public class GameSaveManager : MonoBehaviour
 
     public void Load()
     {
+        if (Backend != null) { Backend.Load(); return; }
         string path = GetSavePath();
 
         if (!File.Exists(path))
@@ -183,6 +205,7 @@ public class GameSaveManager : MonoBehaviour
 
     public void DeleteSave()
     {
+        if (Backend != null) { Backend.DeleteSave(); return; }
         string path = GetSavePath();
 
         if (!File.Exists(path))
@@ -199,10 +222,11 @@ public class GameSaveManager : MonoBehaviour
 #endif
     }
 
-    public bool SaveExists() => File.Exists(GetSavePath());
+    public bool SaveExists() => Backend != null ? Backend.SaveExists() : File.Exists(GetSavePath());
 
     public string GetSavePath()
     {
+        if (Backend != null) return Backend.GetSavePath();
 #if UNITY_EDITOR
         if (useAssetsPathInEditor)
         {
