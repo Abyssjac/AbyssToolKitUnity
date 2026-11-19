@@ -188,10 +188,10 @@ MonoBehaviour:
   m_GameObject: {fileID: 1822816250158503910}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5fc09b28d33cadf44b6d52009afb78bf, type: 3}
+  m_Script: {fileID: 11500000, guid: 62757a5cae8a9e04db9279bb245639d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  playerCameraPrefab: {fileID: 3891261490657805292, guid: 66b97270faa3d984fb3def78d94194ae, type: 3}
+  playerCameraPrefab: {fileID: 3891261490657805292, guid: c9b3d7e8264b779429e00201f275738f, type: 3}
   playerCameraInstance: {fileID: 0}
   moveSpeed: 5
   rotateSpeed: 15
@@ -217,7 +217,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1822816250158503910}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a8832202bb5607045869ef11dd9ba814, type: 3}
+  m_Script: {fileID: 11500000, guid: 192ec4aa291a6f14295b684eb3afcea9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   move: {fileID: -1246895598473198080, guid: a9786ae4a3ac42d9942a38a2e80791db, type: 3}

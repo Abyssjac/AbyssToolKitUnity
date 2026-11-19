@@ -138,7 +138,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 4739604512199584989}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 100ebd67b3db04749b91604cd2c0f5fb, type: 3}
+  m_Script: {fileID: 11500000, guid: d1551cbbdf5d6e74a9d8be61136c9f5e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   cameraMode: 2

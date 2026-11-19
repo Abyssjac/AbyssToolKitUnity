@@ -193,7 +193,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 7608038883779433811}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 145b0e1af66b8634a9c0d6ab9c4fff1f, type: 3}
+  m_Script: {fileID: 11500000, guid: fafcae57df8dac54b99a383be3d1bcfa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CameraBase
   cameraMode: 6
