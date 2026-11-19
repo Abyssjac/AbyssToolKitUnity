@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>Local animation inspection without a networking package or network player prefab.</summary>
 public sealed class PlayerAnimationDebugWindow : EditorWindow
 {
-    [MenuItem("Jacky Tools/Player Animation")]
+    [MenuItem("AbyssTools/Player Animation")]
     public static void ShowWindow() => GetWindow<PlayerAnimationDebugWindow>("Player Animation");
 
     private void OnInspectorUpdate() { if (Application.isPlaying) Repaint(); }
