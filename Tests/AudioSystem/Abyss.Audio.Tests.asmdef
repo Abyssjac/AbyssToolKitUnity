@@ -1,0 +1,13 @@
+{
+  "name": "Abyss.Audio.Tests",
+  "rootNamespace": "Abyss.Audio.Tests",
+  "references": [
+    "Abyss.General.Runtime",
+    "UnityEngine.UI"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false
+}
+

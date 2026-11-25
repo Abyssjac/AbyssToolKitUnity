@@ -75,3 +75,9 @@ MovementEssential 的脚本分别位于 `Runtime/MovementEssential` 与 `Editor/
 - [仓库](https://github.com/Abyssjac/AbyssToolKitUnity)
 - [Unity Git 依赖](https://docs.unity3d.com/6000.0/Documentation/Manual/upm-git.html)
 - [GitHub Desktop 创建 tag](https://docs.github.com/en/desktop/managing-commits/managing-tags-in-github-desktop)
+
+## AudioSystem
+
+音频模块位于 Runtime/AudioSystem、Editor/AudioSystem 和 _Others/AudioSystem，复用已有 Runtime/Editor 程序集和 PropertyDatabase。MusicCue / SfxCue 直接携带枚举与字符串 Key，由 MusicDatabase / SfxDatabase 直接管理。通用 AudioManager Prefab、Mixer 和 Config 随工具包提供，游戏素材、Cue 实例和事件桥接留在使用方工程。
+
+详细 API、暂停覆盖、音效池及 Mixer 路由见 [_Others/AudioSystem/README.md](_Others/AudioSystem/README.md)。播放与数据测试位于 Tests/AudioSystem；需要在使用方 manifest 的 testables 中添加 com.abyss.packages，并安装 Unity Test Framework。
