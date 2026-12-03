@@ -161,22 +161,22 @@ public class NotificationManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Resolves a World Float Profile by enum key and displays its presentation at a world-space position.
+    /// Resolves a World Float Profile by fixed ID and displays its presentation at a world-space position.
     /// Producers never serialize direct Profile references.
     /// </summary>
-    public bool ShowWorldFloat(Key_WorldFloatProfilePP profileKey, WorldFloatRequest request)
+    public bool ShowWorldFloat(string profileId, WorldFloatRequest request)
     {
-        if (profileKey == Key_WorldFloatProfilePP.None)
+        if (string.IsNullOrWhiteSpace(profileId))
         {
-            Debug.LogWarning($"[{nameof(NotificationManager)}] Ignored a World Float request with the None profile key.", this);
+            Debug.LogWarning($"[{nameof(NotificationManager)}] Ignored a World Float request with the empty profile ID.", this);
             return false;
         }
 
         if (!ResolveWorldFloatProfileDatabase() ||
-            !worldFloatProfileDatabase.TryGetByEnum(profileKey, out WorldFloatProfileProperty profile) ||
+            !worldFloatProfileDatabase.TryGetById(profileId, out WorldFloatProfileProperty profile) ||
             profile == null)
         {
-            Debug.LogError($"[{nameof(NotificationManager)}] No {nameof(WorldFloatProfileProperty)} found for key '{profileKey}'.", this);
+            Debug.LogError($"[{nameof(NotificationManager)}] No {nameof(WorldFloatProfileProperty)} found for key '{profileId}'.", this);
             return false;
         }
 

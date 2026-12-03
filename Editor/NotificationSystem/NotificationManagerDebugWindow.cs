@@ -10,7 +10,8 @@ public class NotificationManagerDebugWindow : DebugEditorWindow<NotificationMana
     private int itemTestAmount = 1;
     private NotificationPriority itemTestPriority = NotificationPriority.Low;
 
-    private Key_WorldFloatProfilePP worldFloatProfileKey = Key_WorldFloatProfilePP.NangClickGain;
+    [SerializeField, PropertyDatabaseLink(typeof(WorldFloatProfileDatabase))]
+    private string worldFloatProfileId = "";
     private string worldFloatText = "+1";
     private Sprite worldFloatIcon;
     private Vector3 worldFloatPosition;
@@ -103,19 +104,22 @@ public class NotificationManagerDebugWindow : DebugEditorWindow<NotificationMana
         EditorGUILayout.Space(6);
         Header("Send World Float Test");
 
-        worldFloatProfileKey = (Key_WorldFloatProfilePP)EditorGUILayout.EnumPopup("Profile Key", worldFloatProfileKey);
+        var profileFields = new SerializedObject(this);
+        profileFields.Update();
+        EditorGUILayout.PropertyField(profileFields.FindProperty("worldFloatProfileId"), new GUIContent("Profile"));
+        profileFields.ApplyModifiedProperties();
         worldFloatText = EditorGUILayout.TextField("Text", worldFloatText);
         worldFloatIcon = (Sprite)EditorGUILayout.ObjectField("Icon", worldFloatIcon, typeof(Sprite), false);
         worldFloatPosition = EditorGUILayout.Vector3Field("World Position", worldFloatPosition);
         worldFloatNormal = EditorGUILayout.Vector3Field("Surface Normal", worldFloatNormal);
         worldFloatCamera = (Camera)EditorGUILayout.ObjectField("Presentation Camera", worldFloatCamera, typeof(Camera), true);
 
-        using (new EditorGUI.DisabledScope(worldFloatProfileKey == Key_WorldFloatProfilePP.None || string.IsNullOrWhiteSpace(worldFloatText)))
+        using (new EditorGUI.DisabledScope(string.IsNullOrWhiteSpace(worldFloatProfileId) || string.IsNullOrWhiteSpace(worldFloatText)))
         {
             if (GUILayout.Button("Send World Float", GUILayout.Height(22)))
             {
                 manager.ShowWorldFloat(
-                    worldFloatProfileKey,
+                    worldFloatProfileId,
                     new WorldFloatRequest(
                         worldFloatPosition,
                         worldFloatText,

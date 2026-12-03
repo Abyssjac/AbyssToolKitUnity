@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 405f78bde98a44c429b627e448679f7c, type: 3}
   m_Name: UIStylePP_GibiliArt
   m_EditorClassIdentifier: Assembly-CSharp::JackyUIEssential.UIStyleProperty
-  enumKey: 1
-  stringKey: 
+  fixedId: "5c554f4263274b5fa5cd7f6de18e5533"
+  sourceAssetGuid: 6473d963bb4a31040b0228b4bae74567
+  stringKey: ui.style.gibiliart
   _componentLibrary: {fileID: 11400000, guid: 4acd21670f0d4ef4791e11c343ac9353, type: 2}
   _visualStyleLibrary: {fileID: 11400000, guid: c9a8763ce1f16ac40a966addb63e28ed, type: 2}

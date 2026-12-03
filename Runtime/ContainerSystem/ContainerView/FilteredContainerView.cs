@@ -4,19 +4,19 @@ using System.Collections.Generic;
 /// <summary>
 /// Combines a container entry source with an optional filter and property resolver.
 /// </summary>
-public class FilteredContainerView<TEnum> where TEnum : struct
+public class FilteredContainerView<TKey>
 {
-    private readonly IContainerEntrySource<TEnum> source;
-    private readonly Func<TEnum, ISlotDisplayableProperty> propertyResolver;
-    private IContainerFilter<TEnum> filter;
-    private readonly List<TEnum> filteredKeys = new List<TEnum>();
+    private readonly IContainerEntrySource<TKey> source;
+    private readonly Func<TKey, ISlotDisplayableProperty> propertyResolver;
+    private IContainerFilter<TKey> filter;
+    private readonly List<TKey> filteredKeys = new List<TKey>();
 
     public event Action OnViewChanged;
 
     public FilteredContainerView(
-        IContainerEntrySource<TEnum> source,
-        Func<TEnum, ISlotDisplayableProperty> propertyResolver,
-        IContainerFilter<TEnum> filter = null)
+        IContainerEntrySource<TKey> source,
+        Func<TKey, ISlotDisplayableProperty> propertyResolver,
+        IContainerFilter<TKey> filter = null)
     {
         this.source = source;
         this.propertyResolver = propertyResolver;
@@ -26,13 +26,13 @@ public class FilteredContainerView<TEnum> where TEnum : struct
 
     public int FilteredCount => filteredKeys.Count;
 
-    public void SetFilter(IContainerFilter<TEnum> filter)
+    public void SetFilter(IContainerFilter<TKey> filter)
     {
         this.filter = filter;
         OnViewChanged?.Invoke();
     }
 
-    public bool TryGetKeyAtIndex(int index, out TEnum key)
+    public bool TryGetKeyAtIndex(int index, out TKey key)
     {
         if (index >= 0 && index < filteredKeys.Count)
         {
@@ -48,8 +48,8 @@ public class FilteredContainerView<TEnum> where TEnum : struct
     {
         filteredKeys.Clear();
 
-        List<(TEnum key, int count)> entries = source.GetEntries();
-        var countMap = new Dictionary<TEnum, int>(entries.Count);
+        List<(TKey key, int count)> entries = source.GetEntries();
+        var countMap = new Dictionary<TKey, int>(entries.Count);
         for (int i = 0; i < entries.Count; i++)
         {
             var entry = entries[i];
@@ -63,7 +63,7 @@ public class FilteredContainerView<TEnum> where TEnum : struct
         var result = new SlotDisplayData[filteredKeys.Count];
         for (int i = 0; i < filteredKeys.Count; i++)
         {
-            TEnum key = filteredKeys[i];
+            TKey key = filteredKeys[i];
             ISlotDisplayableProperty property = propertyResolver(key);
             int count = countMap.TryGetValue(key, out int value) ? value : 0;
             result[i] = property != null

@@ -27,7 +27,7 @@ namespace JackyUIEssential.Editor
 
         [SerializeField]
         [PropertyDatabaseLink(nameof(_uiStyleDatabase))]
-        private Key_UIStylePP _activeUIStyleKey = Key_UIStylePP.None;
+        private string _activeUIStyleId = "";
 
         [SerializeField] private bool _replacementSelectionInitialized;
         [SerializeField] private bool _replaceButton = true;
@@ -164,7 +164,7 @@ namespace JackyUIEssential.Editor
             SerializedProperty toolSettings = _serializedWindow.FindProperty(nameof(_toolSettings));
             SerializedProperty directStyleProperty = _serializedWindow.FindProperty(nameof(_directUIStyleProperty));
             SerializedProperty styleDatabase = _serializedWindow.FindProperty(nameof(_uiStyleDatabase));
-            SerializedProperty activeStyleKey = _serializedWindow.FindProperty(nameof(_activeUIStyleKey));
+            SerializedProperty activeStyleKey = _serializedWindow.FindProperty(nameof(_activeUIStyleId));
             UIStyleToolSettings previousToolSettings = _toolSettings;
             EditorGUI.BeginChangeCheck();
             EditorGUILayout.PropertyField(toolSettings, new GUIContent("UI Style Tool Settings"));
@@ -1215,7 +1215,7 @@ namespace JackyUIEssential.Editor
                 return true;
             }
 
-            if (_activeUIStyleKey == Key_UIStylePP.None)
+            if (string.IsNullOrWhiteSpace(_activeUIStyleId))
             {
                 property = null;
                 message = "Assign a Direct UI Style Property, or assign a UI Style Database and select an Active UI Style.";
@@ -1229,10 +1229,10 @@ namespace JackyUIEssential.Editor
                 return false;
             }
 
-            property = _uiStyleDatabase.GetByEnum(_activeUIStyleKey);
+            property = _uiStyleDatabase.GetById(_activeUIStyleId);
             if (property == null)
             {
-                message = $"UI Style Database '{_uiStyleDatabase.name}' has no UIStyleProperty for '{_activeUIStyleKey}'. " +
+                message = $"UI Style Database '{_uiStyleDatabase.name}' has no UIStyleProperty for '{_activeUIStyleId}'. " +
                           "Create the Property SO and collect the database entries.";
                 return false;
             }

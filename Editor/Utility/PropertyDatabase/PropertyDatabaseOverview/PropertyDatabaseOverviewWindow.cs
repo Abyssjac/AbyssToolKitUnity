@@ -16,7 +16,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
         private const float DefaultInspectorWidth = 390f;
         private const float DefaultInspectorHeight = 310f;
 
-        [SerializeField] private ScriptableObject database;
+        [SerializeField] private DatabaseBase database;
 
         private IPropertyDatabaseOverviewProvider provider;
         private PropertyDatabaseViewModel model;
@@ -41,7 +41,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
         private TwoPaneSplitView bodySplitView;
         private PropertyDatabaseOverviewView overviewView;
         private PropertyEntryInspectorPanel inspectorPanel;
-        private readonly HashSet<int> developerSelection = new HashSet<int>();
+        private readonly HashSet<string> developerSelection = new HashSet<string>();
         private bool developerMode;
         private bool? compactLayout;
         private bool refreshQueued;
@@ -53,7 +53,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
                 GetWindow<PropertyDatabaseOverviewWindow>("Database Overview");
             window.Show();
 
-            if (Selection.activeObject is ScriptableObject selected &&
+            if (Selection.activeObject is DatabaseBase selected &&
                 PropertyDatabaseOverviewProviderRegistry.Resolve(selected) != null)
                 window.SetDatabase(selected);
         }
@@ -94,144 +94,126 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
 
         private void BuildToolbar()
         {
-            var toolbar = new VisualElement();
-            toolbar.style.flexDirection = FlexDirection.Row;
-            toolbar.style.flexWrap = Wrap.Wrap;
-            toolbar.style.alignItems = Align.Center;
-            toolbar.style.paddingLeft = 6f;
-            toolbar.style.paddingRight = 6f;
-            toolbar.style.paddingTop = 5f;
-            toolbar.style.paddingBottom = 5f;
-            toolbar.style.borderBottomWidth = 1f;
-            toolbar.style.borderBottomColor = new Color(0.22f, 0.22f, 0.22f, 1f);
+            var toolbar = new VisualElement { name = "overview-toolbar" };
+            toolbar.style.paddingLeft = 8; toolbar.style.paddingRight = 8;
+            toolbar.style.paddingTop = 6; toolbar.style.paddingBottom = 6;
+            toolbar.style.borderBottomWidth = 1;
+            toolbar.style.borderBottomColor = new Color(.22f, .22f, .22f);
             rootVisualElement.Add(toolbar);
 
-            databaseField = new ObjectField("Database")
-            {
-                objectType = typeof(ScriptableObject),
-                allowSceneObjects = false,
-            };
-            databaseField.style.width = 340f;
-            databaseField.RegisterValueChangedCallback(evt =>
-                SetDatabase(evt.newValue as ScriptableObject));
-            toolbar.Add(databaseField);
+            var header = PropertyOverviewControls.Row("overview-database-row");
+            toolbar.Add(header);
+            databaseField = new ObjectField { objectType = typeof(DatabaseBase), allowSceneObjects = false, name = "overview-database" };
+            databaseField.RegisterValueChangedCallback(evt => SetDatabase(evt.newValue as ScriptableObject));
+            var databaseGroup = PropertyOverviewControls.Field("Database", databaseField, 300);
+            databaseGroup.style.flexGrow = 1;
+            header.Add(databaseGroup);
+            header.Add(new Button(RefreshOverview) { text = "Refresh", name = "overview-refresh" });
 
-            stringKeySearchField = new ToolbarSearchField
-            {
-                tooltip = "Filter cards by StringKey (case-insensitive contains match).",
-            };
-            stringKeySearchField.style.width = 260f;
+            var advanced = new VisualElement { name = "overview-advanced-options" };
+            advanced.style.display = DisplayStyle.None;
+            var advancedButton = new ToolbarToggle { text = "Advanced", name = "overview-advanced-toggle" };
+            advancedButton.RegisterValueChangedCallback(evt => advanced.style.display = evt.newValue ? DisplayStyle.Flex : DisplayStyle.None);
+            header.Add(advancedButton);
+
+            var searchRow = PropertyOverviewControls.Row("overview-search-row");
+            toolbar.Add(searchRow);
+            stringKeySearchField = new ToolbarSearchField { name = "overview-search", tooltip = "Search StringKey." };
+            stringKeySearchField.style.flexGrow = 1;
             stringKeySearchField.RegisterValueChangedCallback(evt =>
             {
-                if (viewSelection == null)
-                    return;
-                viewSelection.SearchText = evt.newValue ?? string.Empty;
+                if (viewSelection == null) return;
+                viewSelection.SearchText = evt.newValue ?? "";
                 RefreshPresentation();
             });
-            toolbar.Add(stringKeySearchField);
+            var searchGroup = PropertyOverviewControls.Field("Search", stringKeySearchField, 260);
+            searchGroup.style.flexGrow = 1;
+            searchRow.Add(searchGroup);
+            searchRow.Add(new Button(ResetSearchAndFilters) { text = "Reset", name = "overview-reset", tooltip = "Clear search and filters. Keep grouping and sorting." });
 
-            providerFilterContainer = new VisualElement();
-            providerFilterContainer.style.flexDirection = FlexDirection.Row;
-            providerFilterContainer.style.flexWrap = Wrap.Wrap;
-            providerFilterContainer.style.alignItems = Align.Center;
-            toolbar.Add(providerFilterContainer);
+            var filtersRow = PropertyOverviewControls.Row("overview-filters-row");
+            toolbar.Add(filtersRow);
+            filtersRow.Add(PropertyOverviewControls.RowLabel("Filters"));
+            providerFilterContainer = PropertyOverviewControls.Row("overview-provider-filters");
+            providerFilterContainer.style.flexGrow = 1;
+            filtersRow.Add(providerFilterContainer);
 
-            rootGroupingPopup = new PopupField<string>(
-                "Group By",
-                new List<string> { "None" },
-                0);
-            rootGroupingPopup.style.width = 235f;
+            var viewRow = PropertyOverviewControls.Row("overview-view-row");
+            toolbar.Add(viewRow);
+            viewRow.Add(PropertyOverviewControls.RowLabel("View"));
+            var viewControls = PropertyOverviewControls.Row("overview-view-controls");
+            viewControls.style.flexGrow = 1;
+            viewRow.Add(viewControls);
+            rootGroupingPopup = new PopupField<string>(new List<string> { "None" }, 0) { name = "overview-group" };
             rootGroupingPopup.RegisterValueChangedCallback(evt =>
             {
-                IPropertyGroupingStrategy strategy = FindGroupingByDisplayName(
-                    provider?.GetRootGroupingStrategies(), evt.newValue);
-                if (strategy == null || viewSelection == null)
-                    return;
+                var strategy = FindGroupingByDisplayName(provider?.GetRootGroupingStrategies(), evt.newValue);
+                if (strategy == null || viewSelection == null) return;
                 viewSelection.RootGroupingId = strategy.Id;
-                UpdateSecondaryVisibility();
-                SaveLocalState();
-                RefreshPresentation();
+                UpdateSecondaryVisibility(); SaveLocalState(); RefreshPresentation();
             });
-            toolbar.Add(rootGroupingPopup);
-
-            secondaryGroupingContainer = new VisualElement();
-            secondaryGroupingContainer.style.flexDirection = FlexDirection.Row;
-            secondaryGroupingPopup = new PopupField<string>(
-                "Secondary",
-                new List<string> { "None" },
-                0);
-            secondaryGroupingPopup.style.width = 235f;
+            viewControls.Add(PropertyOverviewControls.Field("Group", rootGroupingPopup, 160));
+            secondaryGroupingPopup = new PopupField<string>(new List<string> { "None" }, 0) { name = "overview-then-by" };
             secondaryGroupingPopup.RegisterValueChangedCallback(evt =>
             {
-                IPropertyGroupingStrategy strategy = FindGroupingByDisplayName(
-                    provider?.GetSecondaryGroupingStrategies(), evt.newValue);
-                if (strategy == null || viewSelection == null)
-                    return;
+                var strategy = FindGroupingByDisplayName(provider?.GetSecondaryGroupingStrategies(), evt.newValue);
+                if (strategy == null || viewSelection == null) return;
                 viewSelection.SecondaryGroupingId = strategy.Id;
-                SaveLocalState();
-                RefreshPresentation();
+                SaveLocalState(); RefreshPresentation();
             });
-            secondaryGroupingContainer.Add(secondaryGroupingPopup);
-            toolbar.Add(secondaryGroupingContainer);
-
-            sortingPopup = new PopupField<string>(
-                "Sort By",
-                new List<string> { "Enum Key" },
-                0);
-            sortingPopup.style.width = 220f;
+            secondaryGroupingContainer = PropertyOverviewControls.Field("Then By", secondaryGroupingPopup, 160);
+            viewControls.Add(secondaryGroupingContainer);
+            sortingPopup = new PopupField<string>(new List<string> { "Entry Order" }, 0) { name = "overview-sort" };
             sortingPopup.RegisterValueChangedCallback(evt =>
             {
-                IPropertySortingStrategy strategy = FindSortingByDisplayName(
-                    provider?.GetSortingStrategies(), evt.newValue);
-                if (strategy == null || viewSelection == null)
-                    return;
+                var strategy = FindSortingByDisplayName(provider?.GetSortingStrategies(), evt.newValue);
+                if (strategy == null || viewSelection == null) return;
                 viewSelection.SortingId = strategy.Id;
-                SaveLocalState();
-                RefreshPresentation();
+                SaveLocalState(); RefreshPresentation();
             });
-            toolbar.Add(sortingPopup);
+            viewControls.Add(PropertyOverviewControls.Field("Sort", sortingPopup, 130));
 
-            showMissingToggle = new Toggle("Show Missing");
-            showMissingToggle.style.marginLeft = 8f;
+            var optionsRow = PropertyOverviewControls.Row("overview-diagnostic-options");
+            showMissingToggle = new Toggle { text = "Show Missing References", name = "overview-show-missing" };
+            showMissingToggle.style.marginRight = 20;
+            showMissingToggle.tooltip = "Include entries whose Property asset reference is missing. This does not hide other validation issues.";
             showMissingToggle.RegisterValueChangedCallback(evt =>
             {
-                if (viewSelection == null)
-                    return;
+                if (viewSelection == null) return;
                 viewSelection.ShowMissing = evt.newValue;
-                SaveLocalState();
-                RefreshPresentation();
+                SaveLocalState(); RefreshPresentation();
             });
-            toolbar.Add(showMissingToggle);
-
-            developerModeToggle = new Toggle("Developer Mode");
-            developerModeToggle.style.marginLeft = 8f;
-            developerModeToggle.tooltip =
-                "Show destructive enum-key and ScriptableObject purge tools.";
+            optionsRow.Add(showMissingToggle);
+            developerModeToggle = new Toggle { text = "Developer Mode", name = "overview-developer-mode", tooltip = "Enable asset purge controls." };
             developerModeToggle.RegisterValueChangedCallback(evt =>
             {
                 developerMode = evt.newValue;
-                if (!developerMode)
-                    developerSelection.Clear();
-                UpdateDeveloperControls();
-                RefreshPresentation();
+                if (!developerMode) developerSelection.Clear();
+                UpdateDeveloperControls(); RefreshPresentation();
             });
-            toolbar.Add(developerModeToggle);
-
-            var refreshButton = new Button(RefreshOverview) { text = "Refresh" };
-            refreshButton.style.marginLeft = 8f;
-            toolbar.Add(refreshButton);
-
+            optionsRow.Add(developerModeToggle);
+            advanced.Add(optionsRow);
+            toolbar.Add(advanced);
             BuildDeveloperPanel();
 
             statusLabel = new Label();
             statusLabel.style.display = DisplayStyle.None;
             statusLabel.style.whiteSpace = WhiteSpace.Normal;
-            statusLabel.style.paddingLeft = 8f;
-            statusLabel.style.paddingRight = 8f;
-            statusLabel.style.paddingTop = 5f;
-            statusLabel.style.paddingBottom = 5f;
-            statusLabel.style.backgroundColor = new Color(0.48f, 0.12f, 0.10f, 0.75f);
+            statusLabel.style.paddingLeft = 8; statusLabel.style.paddingRight = 8;
+            statusLabel.style.paddingTop = 5; statusLabel.style.paddingBottom = 5;
+            statusLabel.style.backgroundColor = new Color(.48f, .12f, .10f, .75f);
             rootVisualElement.Add(statusLabel);
+        }
+
+        private void ResetSearchAndFilters()
+        {
+            if (viewSelection == null) return;
+            viewSelection.SearchText = "";
+            stringKeySearchField.SetValueWithoutNotify("");
+            if (provider is IPropertyDatabaseOverviewResettableFilters resettable) resettable.ResetFilters();
+            ConfigureProviderFilters();
+            SaveLocalState();
+            RefreshPresentation();
         }
 
         private void BuildDeveloperPanel()
@@ -251,7 +233,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             rootVisualElement.Add(developerPanel);
 
             var warning = new Label(
-                "Destructive tools enabled: Purge removes enum members and moves matching SO assets to the Recycle Bin.");
+                "Destructive tools enabled: Purge removes Property registrations and moves matching SO assets to the Recycle Bin.");
             warning.style.unityFontStyleAndWeight = FontStyle.Bold;
             warning.style.whiteSpace = WhiteSpace.Normal;
             warning.style.flexGrow = 1f;
@@ -262,7 +244,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             var selectVisibleButton = new Button(SelectVisibleForPurge)
             {
                 text = "Select Visible",
-                tooltip = "Select every non-zero enum value currently visible after filtering.",
+                tooltip = "Select every valid fixed ID currently visible after filtering.",
             };
             developerPanel.Add(selectVisibleButton);
 
@@ -285,7 +267,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             purgeSelectedButton = new Button(() => TryPurgeValues(developerSelection))
             {
                 text = "Purge Selected (0)",
-                tooltip = "Purge all selected enum keys after reference validation.",
+                tooltip = "Purge all selected fixed identities after reference validation.",
             };
             purgeSelectedButton.style.backgroundColor = new Color(0.55f, 0.12f, 0.10f, 0.92f);
             purgeSelectedButton.style.color = Color.white;
@@ -294,7 +276,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             resumePendingPurgeButton = new Button(ResumePendingPurge)
             {
                 text = "Resume Pending Purge",
-                tooltip = "Retry cleanup after enum compilation or an earlier asset error.",
+                tooltip = "Retry an incomplete cleanup.",
             };
             resumePendingPurgeButton.style.marginLeft = 6f;
             developerPanel.Add(resumePendingPurgeButton);
@@ -314,8 +296,8 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             overviewView.EntrySelected += OnEntrySelected;
             overviewView.DatabaseActionRequested += OnDatabaseActionRequested;
             overviewView.DeveloperSelectionChanged += OnDeveloperSelectionChanged;
-            overviewView.DeveloperPurgeRequested += enumValue =>
-                TryPurgeValues(new[] { enumValue });
+            overviewView.DeveloperPurgeRequested += fixedId =>
+                TryPurgeValues(new[] { fixedId });
 
             inspectorPanel = new PropertyEntryInspectorPanel();
             RebuildBodyLayout(position.width > 0f && position.width < CompactLayoutWidth);
@@ -361,7 +343,13 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
 
         private void SetDatabase(ScriptableObject nextDatabase)
         {
-            database = nextDatabase;
+            if (nextDatabase != null && nextDatabase is not DatabaseBase)
+            {
+                databaseField?.SetValueWithoutNotify(database);
+                ShowStatus("Select a DatabaseBase asset. Ordinary Property assets are not databases.", true);
+                return;
+            }
+            database = nextDatabase as DatabaseBase;
             if (databaseField == null)
                 return;
 
@@ -375,13 +363,14 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             UpdateDeveloperControls();
             stringKeySearchField?.SetValueWithoutNotify(string.Empty);
             providerFilterContainer?.Clear();
+            if (providerFilterContainer != null) providerFilterContainer.parent.style.display = DisplayStyle.None;
             inspectorPanel?.Show(null, QueueRefresh);
 
             if (database == null)
             {
                 viewSelection = new PropertyOverviewSelection();
                 ConfigureStrategyControls();
-                ShowStatus("Select an EnumStringKeyedDatabase asset to begin.", false);
+                ShowStatus("Select an PropertyDatabase asset to begin.", false);
                 overviewView?.ClearContent();
                 return;
             }
@@ -391,7 +380,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
                 viewSelection = new PropertyOverviewSelection();
                 ConfigureStrategyControls();
                 ShowStatus(
-                    $"{database.GetType().Name} is not a supported EnumStringKeyedDatabase.",
+                    $"{database.GetType().Name} is not a supported PropertyDatabase.",
                     true);
                 overviewView?.ClearContent();
                 return;
@@ -413,7 +402,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
                 Array.Empty<IPropertyGroupingStrategy>();
             IReadOnlyList<IPropertySortingStrategy> sortingStrategies =
                 provider?.GetSortingStrategies() ??
-                new IPropertySortingStrategy[] { new EnumKeySortingStrategy() };
+                new IPropertySortingStrategy[] { new EntryOrderSortingStrategy() };
 
             IPropertyGroupingStrategy root = FindGroupingById(
                 rootStrategies,
@@ -454,7 +443,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
                 return;
 
             ScriptableObject selectedAsset = selectedEntry?.Asset;
-            int selectedEnumValue = selectedEntry?.EnumValue ?? 0;
+            string selectedFixedId = selectedEntry?.FixedId ?? "";
             bool selectedWasMissing = selectedEntry?.IsMissing ?? false;
 
             try
@@ -463,7 +452,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
                 selectedEntry = FindRefreshedSelection(
                     model,
                     selectedAsset,
-                    selectedEnumValue,
+                    selectedFixedId,
                     selectedWasMissing);
                 ConfigureProviderFilters();
                 RefreshPresentation();
@@ -481,6 +470,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
                 return;
 
             providerFilterContainer.Clear();
+            providerFilterContainer.parent.style.display = DisplayStyle.None;
             stringKeySearchField.tooltip =
                 "Filter cards by StringKey (case-insensitive contains match).";
 
@@ -496,7 +486,10 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
                 GetPreferencePrefix(),
                 RefreshPresentation);
             if (controls != null)
+            {
                 providerFilterContainer.Add(controls);
+                providerFilterContainer.parent.style.display = DisplayStyle.Flex;
+            }
         }
 
         private void RefreshPresentation()
@@ -565,15 +558,15 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             RefreshOverview();
         }
 
-        private void OnDeveloperSelectionChanged(int enumValue, bool selected)
+        private void OnDeveloperSelectionChanged(string fixedId, bool selected)
         {
-            if (!developerMode || enumValue == 0)
+            if (!developerMode || string.IsNullOrWhiteSpace(fixedId))
                 return;
 
             if (selected)
-                developerSelection.Add(enumValue);
+                developerSelection.Add(fixedId);
             else
-                developerSelection.Remove(enumValue);
+                developerSelection.Remove(fixedId);
 
             overviewView?.SetDeveloperSelection(developerSelection);
             UpdateDeveloperControls();
@@ -584,15 +577,15 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             if (!developerMode || overviewView == null)
                 return;
 
-            IReadOnlyCollection<int> visible = overviewView.GetVisiblePurgeableEnumValues();
-            foreach (int enumValue in visible)
-                developerSelection.Add(enumValue);
+            IReadOnlyCollection<string> visible = overviewView.GetVisiblePurgeableFixedIds();
+            foreach (string fixedId in visible)
+                developerSelection.Add(fixedId);
 
             overviewView.SetDeveloperSelection(developerSelection);
             UpdateDeveloperControls();
         }
 
-        private void TryPurgeValues(IEnumerable<int> enumValues)
+        private void TryPurgeValues(IEnumerable<string> fixedIds)
         {
             if (!developerMode || model == null)
                 return;
@@ -606,14 +599,14 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
                 return;
             }
 
-            int[] requestedValues = enumValues?
-                .Where(value => value != 0)
+            string[] requestedValues = fixedIds?
+                .Where(value => !string.IsNullOrWhiteSpace(value))
                 .Distinct()
                 .OrderBy(value => value)
-                .ToArray() ?? Array.Empty<int>();
+                .ToArray() ?? Array.Empty<string>();
             if (requestedValues.Length == 0)
             {
-                ShowStatus("Select at least one non-zero enum key to purge.", true);
+                ShowStatus("Select at least one valid FixedId to purge.", true);
                 return;
             }
 
@@ -641,7 +634,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             }
 
             if (!EditorUtility.DisplayDialog(
-                    "Purge SO + EnumKey",
+                    "Purge Property Assets",
                     plan.BuildConfirmationMessage(),
                     "Purge",
                     "Cancel"))
@@ -809,7 +802,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
         private static PropertyEntryViewModel FindRefreshedSelection(
             PropertyDatabaseViewModel refreshedModel,
             ScriptableObject selectedAsset,
-            int selectedEnumValue,
+            string selectedFixedId,
             bool selectedWasMissing)
         {
             if (refreshedModel == null)
@@ -821,7 +814,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
                 if (selectedAsset != null && entry.Asset == selectedAsset)
                     return entry;
                 if (selectedAsset == null && selectedWasMissing && entry.IsMissing &&
-                    entry.EnumValue == selectedEnumValue)
+                    entry.FixedId == selectedFixedId)
                     return entry;
             }
             return null;
@@ -901,7 +894,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             string fallbackId)
         {
             if (strategies == null || strategies.Count == 0)
-                return new EnumKeySortingStrategy();
+                return new EntryOrderSortingStrategy();
             for (int i = 0; i < strategies.Count; i++)
                 if (strategies[i].Id == requestedId) return strategies[i];
             for (int i = 0; i < strategies.Count; i++)

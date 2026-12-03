@@ -7,10 +7,52 @@ using UnityEngine.UIElements;
 
 namespace JackyUtility.Editor.PropertyDatabaseOverview
 {
+    public interface IPropertyDatabaseOverviewResettableFilters
+    {
+        void ResetFilters();
+    }
+
+    /// <summary>Keep each external label and input together when rows wrap.</summary>
+    public static class PropertyOverviewControls
+    {
+        public static VisualElement Row(string name)
+        {
+            var row = new VisualElement { name = name };
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.flexWrap = Wrap.Wrap;
+            row.style.alignItems = Align.Center;
+            row.style.marginBottom = 3;
+            return row;
+        }
+        public static Label RowLabel(string text)
+        {
+            var label = new Label(text);
+            label.style.width = 66;
+            label.style.flexShrink = 0;
+            label.style.unityFontStyleAndWeight = FontStyle.Bold;
+            return label;
+        }
+        public static VisualElement Field(string label, VisualElement input, float width)
+        {
+            var group = Row("field-" + label.ToLowerInvariant().Replace(' ', '-'));
+            group.style.flexWrap = Wrap.NoWrap;
+            group.style.flexShrink = 0;
+            group.style.marginRight = 12;
+            var caption = new Label(label);
+            caption.style.flexShrink = 0;
+            caption.style.marginRight = 6;
+            group.Add(caption);
+            input.style.width = width;
+            input.style.minWidth = width;
+            group.Add(input);
+            return group;
+        }
+    }
+
     public static class PropertyOverviewIds
     {
         public const string NoGrouping = "none";
-        public const string EnumSort = "enum-key";
+        public const string EntryOrderSort = "entry-order";
         public const string StringSort = "string-key";
         public const string FilenameSort = "asset-filename";
     }
@@ -62,7 +104,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
     }
 
     /// <summary>
-    /// Replaces the standard EnumKey/StringKey/SO filename card fields for a
+    /// Replaces the standard FixedId/StringKey/SO filename card fields for a
     /// specialized database while preserving the common validation and actions.
     /// </summary>
     public interface IPropertyCardLayoutProvider
@@ -106,14 +148,14 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
         }
     }
 
-    public sealed class EnumKeySortingStrategy : IPropertySortingStrategy
+    public sealed class EntryOrderSortingStrategy : IPropertySortingStrategy
     {
-        public string Id => PropertyOverviewIds.EnumSort;
-        public string DisplayName => "Enum Key";
+        public string Id => PropertyOverviewIds.EntryOrderSort;
+        public string DisplayName => "Authored Order";
 
         public int Compare(PropertyEntryViewModel left, PropertyEntryViewModel right)
         {
-            int result = left.EnumValue.CompareTo(right.EnumValue);
+            int result = left.SourceOrder.CompareTo(right.SourceOrder);
             if (result != 0)
                 return result;
             return string.CompareOrdinal(left.AssetFilename, right.AssetFilename);
@@ -130,7 +172,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             int result = string.CompareOrdinal(left.StringKey, right.StringKey);
             if (result != 0)
                 return result;
-            return left.EnumValue.CompareTo(right.EnumValue);
+            return left.SourceOrder.CompareTo(right.SourceOrder);
         }
     }
 
@@ -144,11 +186,11 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             int result = string.CompareOrdinal(left.AssetFilename, right.AssetFilename);
             if (result != 0)
                 return result;
-            return left.EnumValue.CompareTo(right.EnumValue);
+            return left.SourceOrder.CompareTo(right.SourceOrder);
         }
     }
 
-    internal sealed class DefaultEnumStringKeyedDatabaseProvider
+    internal sealed class DefaultPropertyDatabaseProvider
         : IPropertyDatabaseOverviewProvider
     {
         private static readonly IReadOnlyList<IPropertyGroupingStrategy> RootGroupings =
@@ -158,7 +200,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
         private static readonly IReadOnlyList<IPropertySortingStrategy> Sortings =
             new IPropertySortingStrategy[]
             {
-                new EnumKeySortingStrategy(),
+                new EntryOrderSortingStrategy(),
                 new StringKeySortingStrategy(),
                 new AssetFilenameSortingStrategy(),
             };
@@ -167,7 +209,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
         {
             return database != null &&
                    PropertyDatabaseOverviewModelBuilder.TryResolveDatabaseTypes(
-                       database.GetType(), out _, out _);
+                       database.GetType(), out _);
         }
 
         public void PopulateEntryModel(PropertyEntryViewModel entry) { }
@@ -176,7 +218,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
         public IReadOnlyList<IPropertySortingStrategy> GetSortingStrategies() => Sortings;
         public string DefaultRootGroupingId => PropertyOverviewIds.NoGrouping;
         public string DefaultSecondaryGroupingId => PropertyOverviewIds.NoGrouping;
-        public string DefaultSortingId => PropertyOverviewIds.EnumSort;
+        public string DefaultSortingId => PropertyOverviewIds.EntryOrderSort;
         public void Validate(PropertyDatabaseViewModel model) { }
     }
 
@@ -184,7 +226,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
     {
         private static List<IPropertyDatabaseOverviewProvider> specializedProviders;
         private static readonly IPropertyDatabaseOverviewProvider DefaultProvider =
-            new DefaultEnumStringKeyedDatabaseProvider();
+            new DefaultPropertyDatabaseProvider();
 
         public static IPropertyDatabaseOverviewProvider Resolve(ScriptableObject database)
         {
@@ -221,7 +263,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             foreach (Type type in types)
             {
                 if (type == null || type.IsAbstract || type.IsInterface ||
-                    type == typeof(DefaultEnumStringKeyedDatabaseProvider))
+                    type == typeof(DefaultPropertyDatabaseProvider))
                     continue;
 
                 ConstructorInfo constructor = type.GetConstructor(

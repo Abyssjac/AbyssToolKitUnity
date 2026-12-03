@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 
-public interface IContainerEntrySource<TEnum> where TEnum : struct
+public interface IContainerEntrySource<TKey>
 {
     event Action OnSourceChanged;
 
-    List<(TEnum key, int count)> GetEntries();
+    List<(TKey key, int count)> GetEntries();
 }

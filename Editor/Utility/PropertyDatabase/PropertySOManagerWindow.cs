@@ -1,747 +1,152 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
 namespace JackyUtility
 {
-    /// <summary>
-    /// Editor window for managing Property ScriptableObjects in the EnumStringKeyed system.
-    /// Open via AbyssTools > DBManagement > Property SO Manager.
-    ///
-    /// Features:
-    ///   Current Entries – always-visible foldout showing Database entries
-    ///   Open            – select an existing SO by enum key and open it in the Inspector
-    ///   Create New SO   – batch-create enum keys and matching SO assets
-    ///   Manage          – add / remove SO entries from a Database by enum key or drag-in
-    ///   Validate        – scan a folder and report duplicate enum keys
-    /// </summary>
     public partial class PropertySOManagerWindow : EditorWindow
     {
-        // ── Shared ───────────────────────────────────────────────────────────
-        [SerializeField] private ScriptableObject _databaseSO;
-        private Type             _entryType;   // TEntry  e.g. NPCProperty
-        private Type             _enumType;    // TEnum   e.g. Key_NPC
-
-        // ── Foldout states ───────────────────────────────────────────────────
-        private bool _foldEntries  = true;
-        private bool _foldOpen     = true;
-        private bool _foldManage   = false;
-        private bool _foldValidate = false;
-
-        // ── Entries foldout (top) ─────────────────────────────────────────────
-        private Vector2 _entriesScroll;
-        private const float EntryRowHeight  = 18f;
-        private const int   EntryVisibleRows = 5;
-
-        // ── Shared scan cache ────────────────────────────────────────────────
-        // The Database SO's scanFolder seeds this value whenever the selected
-        // database changes. Every section reads the same cache; only the top
-        // refresh action performs an AssetDatabase folder search.
-        private string _sharedScanFolder = "Assets";
-        private readonly List<ScriptableObject> _cachedEntryAssets = new List<ScriptableObject>();
-        private readonly Dictionary<int, List<ScriptableObject>> _cachedAssetsByEnumInt =
-            new Dictionary<int, List<ScriptableObject>>();
-        private bool _hasScannedSharedFolder;
-
-        // ── Open tab ─────────────────────────────────────────────────────────
-        private int      _openEnumIndex    = 0;
-        private string[] _openEnumNames;
-        private int[]    _openEnumInts;
-        private bool[]   _openHasSO;
-        private string[] _openDisplayLabels;
-
-        // ── Validate tab ─────────────────────────────────────────────────────
-        private List<string> _validateResults = new List<string>();
-        private bool         _validateDone    = false;
-        private Vector2      _validateScroll;
-
-        // ── Manage tab ───────────────────────────────────────────────────────
-        private int              _manageEnumIndex     = 0;
-        private string[]         _manageEnumNames;
-        private int[]            _manageEnumInts;
-        private bool[]           _manageInDatabase;
-        private string[]         _manageDisplayLabels;
-        private ScriptableObject _manageDragSO;
-
-        // ── Window scroll ────────────────────────────────────────────────────
+        [SerializeField] private DatabaseBase _databaseSO;
+        [SerializeField] private int _tab;
+        [SerializeField] private string _scanFolder = "", _outputFolder = "";
+        private Type _entryType;
+        private readonly List<PropertyEntry> _cachedEntryAssets = new();
+        private readonly Dictionary<string, List<PropertyEntry>> _cachedAssetsById = new(StringComparer.Ordinal);
+        private bool _hasScannedSharedFolder, _foldValidate = true;
         private Vector2 _scroll;
+        private readonly List<string> _validateResults = new();
 
-        // ────────────────────────────────────────────────────────────────────
         [MenuItem("AbyssTools/DBManagement/Property SO Manager")]
-        public static void ShowWindow() =>
-            GetWindow<PropertySOManagerWindow>("Property SO Manager").Show();
+        public static void ShowWindow()
+        {
+            var window = GetWindow<PropertySOManagerWindow>("Property SO Manager");
+            window._tab = 0;
+            window.Show();
+        }
 
-        // ── OnGUI ────────────────────────────────────────────────────────────
+        internal static void SelectGeneratedDatabase(ScriptableObject database)
+        {
+            if (database is not DatabaseBase typedDatabase) throw new ArgumentException("Select a DatabaseBase asset.", nameof(database));
+            var window = GetWindow<PropertySOManagerWindow>("Property SO Manager");
+            window._tab = 0;
+            window._databaseSO = typedDatabase;
+            window.OnDatabaseChanged();
+            window.Show();
+            window.ShowNotification(new GUIContent("Database and default Property created."));
+        }
+
+        private void OnEnable() => EditorApplication.delayCall += Restore;
+        private void OnDisable() => EditorApplication.delayCall -= Restore;
+        private void Restore()
+        {
+            if (this == null || _databaseSO == null) return;
+            ResolveEntryType();
+            if (string.IsNullOrWhiteSpace(_outputFolder)) _outputFolder = PropertyDatabaseAssetPaths.ResolveScanFolder(_databaseSO);
+        }
+
         private void OnGUI()
         {
+            minSize = new Vector2(460, 380);
+            _tab = GUILayout.Toolbar(_tab, new[] { "Create Properties", "Generate Database" });
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
-
-            EditorGUILayout.Space(6);
-            EditorGUILayout.LabelField("Property SO Manager", EditorStyles.boldLabel);
-            DrawSeparator();
-
-            // ── Database SO field (always visible) ──────────────────────────
-            EditorGUI.BeginChangeCheck();
-            _databaseSO = (ScriptableObject)EditorGUILayout.ObjectField(
-                "Database SO", _databaseSO, typeof(ScriptableObject), false);
-            if (EditorGUI.EndChangeCheck())
-                OnDatabaseChanged();
-
-            if (_databaseSO == null)
-            {
-                EditorGUILayout.HelpBox(
-                    "Drag a Database ScriptableObject here to begin.\n" +
-                    "e.g. BuildableDatabase, NPCDatabase …",
-                    MessageType.Info);
-                EditorGUILayout.EndScrollView();
-                return;
-            }
-
-            if (_entryType == null || _enumType == null)
-            {
-                EditorGUILayout.HelpBox(
-                    $"{_databaseSO.GetType().Name} does not appear to be a valid " +
-                    "EnumStringKeyedDatabase. Check that it inherits the base class correctly.",
-                    MessageType.Error);
-                EditorGUILayout.EndScrollView();
-                return;
-            }
-
-            EditorGUILayout.LabelField(
-                $"Entry: {_entryType.Name}   Enum: {_enumType.Name}",
-                EditorStyles.miniLabel);
-
-            DrawSeparator();
-            DrawSharedScanControls();
-            DrawSeparator();
-            DrawDatabaseOverviewSection();
-            DrawSeparator();
-            DrawCreateNewSOSection();
-            DrawSeparator();
-
-            // ── Foldout sections ─────────────────────────────────────────────
-            DrawEntriesSection();
-            DrawSeparator();
-            DrawOpenSection();
-            DrawManageSection();
-            DrawValidateSection();
-
-            EditorGUILayout.Space(6);
+            if (_tab == 1) DrawGenerator();
+            else DrawPropertyCreation();
             EditorGUILayout.EndScrollView();
         }
 
-        private void DrawSharedScanControls()
+        private void DrawPropertyCreation()
         {
-            EditorGUILayout.LabelField("Shared Property SO Scan", EditorStyles.boldLabel);
-
-            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.Space();
             EditorGUI.BeginChangeCheck();
-            _sharedScanFolder = EditorGUILayout.TextField("Scan Folder", _sharedScanFolder);
-            bool folderChanged = EditorGUI.EndChangeCheck();
-
-            if (GUILayout.Button("Browse", GUILayout.Width(55)))
+            _databaseSO = (DatabaseBase)EditorGUILayout.ObjectField("Database", _databaseSO, typeof(DatabaseBase), false);
+            if (EditorGUI.EndChangeCheck()) OnDatabaseChanged();
+            if (_databaseSO == null || _entryType == null)
             {
-                string picked = EditorUtility.OpenFolderPanel("Select Property SO Scan Folder", "Assets", "");
-                if (!string.IsNullOrEmpty(picked))
-                {
-                    _sharedScanFolder = AbsoluteToAssetPath(picked);
-                    folderChanged = true;
-                }
+                EditorGUILayout.HelpBox("Select a PropertyDatabase asset, or generate one in the second tab.", MessageType.Info);
+                return;
             }
-
-            bool refreshRequested = GUILayout.Button("Refresh Scan", GUILayout.Width(100));
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField("Entry: " + _entryType.Name, EditorStyles.miniLabel);
+            DrawDatabaseOverviewSection();
             EditorGUILayout.EndHorizontal();
-
-            if (folderChanged || refreshRequested)
-                RefreshSharedCache();
-
-            if (!AssetDatabase.IsValidFolder(_sharedScanFolder))
-            {
-                EditorGUILayout.HelpBox(
-                    $"Scan folder was not found: {_sharedScanFolder}",
-                    MessageType.Error);
-            }
-            else if (_hasScannedSharedFolder)
-            {
-                EditorGUILayout.LabelField(
-                    $"Cached {_cachedEntryAssets.Count} {_entryType.Name} asset(s).",
-                    EditorStyles.miniLabel);
-            }
+            _outputFolder = PropertyDatabasePaths.FolderField("SO Output Folder", _outputFolder);
+            DrawCreateNewSOSection();
+            EditorGUILayout.Space(12);
+            DrawValidateSection();
         }
 
-        // ════════════════════════════════════════════════════════════════════
-        // Current Database Entries (top foldout)
-        // ════════════════════════════════════════════════════════════════════
-        private void DrawEntriesSection()
+        private void ResolveEntryType()
         {
-            _foldEntries = EditorGUILayout.BeginFoldoutHeaderGroup(_foldEntries, "Current Database Entries");
-            if (_foldEntries)
-            {
-                EditorGUI.indentLevel++;
-
-                var serialized  = new SerializedObject(_databaseSO);
-                var entriesProp = serialized.FindProperty("entries");
-
-                if (entriesProp == null || entriesProp.arraySize == 0)
-                {
-                    EditorGUILayout.LabelField("(empty)", EditorStyles.miniLabel);
-                }
-                else
-                {
-                    float scrollHeight = EntryRowHeight * EntryVisibleRows + 4f;
-                    _entriesScroll = EditorGUILayout.BeginScrollView(
-                        _entriesScroll, GUILayout.Height(scrollHeight));
-
-                    for (int i = 0; i < entriesProp.arraySize; i++)
-                    {
-                        var asset = entriesProp.GetArrayElementAtIndex(i).objectReferenceValue;
-                        if (asset == null) continue;
-                        EditorGUILayout.LabelField(asset.name, EditorStyles.miniLabel,
-                            GUILayout.Height(EntryRowHeight));
-                    }
-
-                    EditorGUILayout.EndScrollView();
-
-                    EditorGUILayout.LabelField(
-                        $"Total: {entriesProp.arraySize} entries",
-                        EditorStyles.miniLabel);
-                }
-
-                EditorGUI.indentLevel--;
-            }
-            EditorGUILayout.EndFoldoutHeaderGroup();
+            _entryType = null;
+            if (_databaseSO == null) return;
+            for (Type t = _databaseSO.GetType(); t != null; t = t.BaseType)
+                if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(PropertyDatabase<>))
+                { _entryType = t.GetGenericArguments()[0]; break; }
         }
 
-        // ════════════════════════════════════════════════════════════════════
-        // Open
-        // ════════════════════════════════════════════════════════════════════
-        private void DrawOpenSection()
-        {
-            _foldOpen = EditorGUILayout.BeginFoldoutHeaderGroup(_foldOpen, "Open");
-            if (_foldOpen)
-            {
-                EditorGUI.indentLevel++;
-
-                if (_openEnumNames != null && _openEnumNames.Length > 0)
-                {
-                    _openEnumIndex = Mathf.Clamp(_openEnumIndex, 0, _openDisplayLabels.Length - 1);
-                    _openEnumIndex = EditorGUILayout.Popup("Enum Key", _openEnumIndex, _openDisplayLabels);
-
-                    bool hasSO = _openHasSO != null
-                              && _openEnumIndex < _openHasSO.Length
-                              && _openHasSO[_openEnumIndex];
-
-                    if (!hasSO)
-                        EditorGUILayout.HelpBox(
-                            "No SO asset found for this enum key in the scanned folder.",
-                            MessageType.Warning);
-
-                    using (new EditorGUI.DisabledScope(!hasSO))
-                    {
-                        if (GUILayout.Button("Open in Inspector"))
-                            OpenSO(_openEnumInts[_openEnumIndex]);
-                    }
-                }
-                else
-                {
-                    EditorGUILayout.HelpBox("Choose a valid shared scan folder, then refresh the scan.", MessageType.None);
-                }
-
-                EditorGUI.indentLevel--;
-            }
-            EditorGUILayout.EndFoldoutHeaderGroup();
-        }
-
-        // ════════════════════════════════════════════════════════════════════
-        // Manage
-        // ════════════════════════════════════════════════════════════════════
-        private void DrawManageSection()
-        {
-            _foldManage = EditorGUILayout.BeginFoldoutHeaderGroup(_foldManage, "Manage Database Entries");
-            if (_foldManage)
-            {
-                EditorGUI.indentLevel++;
-
-                DrawSeparator();
-
-                // ── Enum key drop-down ───────────────────────────────────────
-                EditorGUILayout.LabelField("Select by Enum Key", EditorStyles.boldLabel);
-
-                if (_manageEnumNames != null && _manageEnumNames.Length > 0)
-                {
-                    _manageEnumIndex = Mathf.Clamp(_manageEnumIndex, 0, _manageDisplayLabels.Length - 1);
-                    _manageEnumIndex = EditorGUILayout.Popup("Enum Key", _manageEnumIndex, _manageDisplayLabels);
-
-                    bool inDB  = _manageInDatabase != null
-                              && _manageEnumIndex < _manageInDatabase.Length
-                              && _manageInDatabase[_manageEnumIndex];
-                    bool hasSO = IsManagedSOPresent(_manageEnumIndex);
-
-                    EditorGUILayout.BeginHorizontal();
-                    using (new EditorGUI.DisabledScope(inDB || !hasSO))
-                    {
-                        if (GUILayout.Button("Add to Database"))
-                            ManageAddByEnum(_manageEnumInts[_manageEnumIndex]);
-                    }
-                    using (new EditorGUI.DisabledScope(!inDB))
-                    {
-                        if (GUILayout.Button("Remove from Database"))
-                            ManageRemoveByEnum(_manageEnumInts[_manageEnumIndex]);
-                    }
-                    EditorGUILayout.EndHorizontal();
-
-                    if (!hasSO && !inDB)
-                        EditorGUILayout.HelpBox(
-                            "No SO found for this key in the scanned folder.", MessageType.Warning);
-                    if (inDB)
-                        EditorGUILayout.HelpBox(
-                            "This key is already in the Database entries.", MessageType.Info);
-                }
-                else
-                {
-                    EditorGUILayout.HelpBox("Press Scan to load enum keys.", MessageType.None);
-                }
-
-                DrawSeparator();
-
-                // ── Drag-in directly ─────────────────────────────────────────
-                EditorGUILayout.LabelField("Or Drag In SO Directly", EditorStyles.boldLabel);
-
-                _manageDragSO = (ScriptableObject)EditorGUILayout.ObjectField(
-                    "Property SO", _manageDragSO, typeof(ScriptableObject), false);
-
-                if (_manageDragSO != null)
-                {
-                    bool dragInDB  = IsSoInDatabase(_manageDragSO);
-                    bool validType = _entryType != null && _entryType.IsInstanceOfType(_manageDragSO);
-
-                    if (!validType)
-                    {
-                        EditorGUILayout.HelpBox(
-                            $"This SO is not of type {_entryType?.Name ?? "unknown"}.",
-                            MessageType.Error);
-                    }
-                    else
-                    {
-                        EditorGUILayout.BeginHorizontal();
-                        using (new EditorGUI.DisabledScope(dragInDB))
-                        {
-                            if (GUILayout.Button("Add to Database"))
-                                ManageAddSO(_manageDragSO);
-                        }
-                        using (new EditorGUI.DisabledScope(!dragInDB))
-                        {
-                            if (GUILayout.Button("Remove from Database"))
-                                ManageRemoveSO(_manageDragSO);
-                        }
-                        EditorGUILayout.EndHorizontal();
-
-                        EditorGUILayout.LabelField(
-                            dragInDB ? "Status: In Database" : "Status: Not in Database",
-                            EditorStyles.miniLabel);
-                    }
-                }
-
-                EditorGUI.indentLevel--;
-            }
-            EditorGUILayout.EndFoldoutHeaderGroup();
-        }
-
-        // ════════════════════════════════════════════════════════════════════
-        // Validate  (last section)
-        // ════════════════════════════════════════════════════════════════════
-        private void DrawValidateSection()
-        {
-            _foldValidate = EditorGUILayout.BeginFoldoutHeaderGroup(_foldValidate, "Validate");
-            if (_foldValidate)
-            {
-                EditorGUI.indentLevel++;
-
-                if (GUILayout.Button("Run Validate"))
-                    RunValidate();
-
-                if (_validateDone)
-                {
-                    if (_validateResults.Count == 0)
-                    {
-                        EditorGUILayout.HelpBox("No duplicate enum keys found. All clear!", MessageType.Info);
-                    }
-                    else
-                    {
-                        EditorGUILayout.HelpBox(
-                            $"{_validateResults.Count} duplicate group(s) found:", MessageType.Error);
-
-                        _validateScroll = EditorGUILayout.BeginScrollView(
-                            _validateScroll, GUILayout.MaxHeight(200));
-                        foreach (string line in _validateResults)
-                            EditorGUILayout.LabelField(line, EditorStyles.wordWrappedMiniLabel);
-                        EditorGUILayout.EndScrollView();
-                    }
-                }
-
-                EditorGUI.indentLevel--;
-            }
-            EditorGUILayout.EndFoldoutHeaderGroup();
-        }
-
-        // ════════════════════════════════════════════════════════════════════
-        // Logic — Database reflection
-        // ════════════════════════════════════════════════════════════════════
         private void OnDatabaseChanged()
         {
-            _entryType        = null;
-            _enumType         = null;
-            ClearSharedCache();
-
-            if (_databaseSO == null) return;
-
-            Type dbType = _databaseSO.GetType();
-            while (dbType != null && dbType != typeof(object))
-            {
-                if (dbType.IsGenericType)
-                {
-                    Type def = dbType.GetGenericTypeDefinition();
-                    if (def.Name.StartsWith("EnumStringKeyedDatabase"))
-                    {
-                        Type[] args = dbType.GetGenericArguments();
-                        if (args.Length == 2)
-                        {
-                            _entryType = args[0];
-                            _enumType  = args[1];
-                            break;
-                        }
-                    }
-                }
-                dbType = dbType.BaseType;
-            }
-
-            if (_entryType == null || _enumType == null)
-                return;
-
-            // Database.scanFolder is the default source for every section.
-            _sharedScanFolder = "Assets";
-            var soSer    = new SerializedObject(_databaseSO);
-            var scanProp = soSer.FindProperty("scanFolder");
-            if (scanProp != null && !string.IsNullOrWhiteSpace(scanProp.stringValue))
-            {
-                string configuredFolder = scanProp.stringValue.Trim().Replace('\\', '/');
-                _sharedScanFolder = configuredFolder.StartsWith("Assets/", StringComparison.Ordinal)
-                    || string.Equals(configuredFolder, "Assets", StringComparison.Ordinal)
-                    ? configuredFolder
-                    : "Assets/" + configuredFolder.TrimStart('/');
-            }
-
+            ResolveEntryType();
+            _scanFolder = "";
+            _outputFolder = _databaseSO == null ? "Assets" : PropertyDatabaseAssetPaths.ResolveScanFolder(_databaseSO);
             RefreshSharedCache();
-            RefreshEnumSource();
         }
 
-        // ════════════════════════════════════════════════════════════════════
-        // Logic — Open
-        // ════════════════════════════════════════════════════════════════════
-        private void RefreshOpenEnumList()
-        {
-            if (_enumType == null) return;
-            BuildEnumLists(
-                out _openEnumNames, out _openEnumInts,
-                out _openHasSO, out _openDisplayLabels);
-            _openEnumIndex = 0;
-        }
+        private string ResolvedScanFolder => string.IsNullOrWhiteSpace(_scanFolder)
+            ? PropertyDatabaseAssetPaths.ResolveScanFolder(_databaseSO)
+            : PropertyDatabaseAssetPaths.NormalizeScanFolder(_scanFolder, _databaseSO);
 
-        private void OpenSO(int enumIntValue)
-        {
-            ScriptableObject asset = FindCachedAsset(enumIntValue);
-            if (asset != null)
-            {
-                EditorGUIUtility.PingObject(asset);
-                Selection.activeObject = asset;
-                return;
-            }
-            Debug.LogWarning($"[PropertySOManager] No cached asset found for int key {enumIntValue} in {_sharedScanFolder}");
-        }
-
-        // ════════════════════════════════════════════════════════════════════
-        // Logic — Validate
-        // ════════════════════════════════════════════════════════════════════
-        private void RunValidate()
-        {
-            _validateResults.Clear();
-            _validateDone = false;
-            if (_entryType == null || !_hasScannedSharedFolder)
-            {
-                Debug.LogWarning("[PropertySOManager] Refresh the shared scan before validating.");
-                return;
-            }
-
-            var groups = new Dictionary<int, List<string>>();
-
-            foreach (var asset in _cachedEntryAssets)
-            {
-                int iv = GetEnumIntFromSO(asset);
-                if (!groups.ContainsKey(iv))
-                    groups[iv] = new List<string>();
-                groups[iv].Add(AssetDatabase.GetAssetPath(asset));
-            }
-
-            foreach (var kvp in groups)
-            {
-                if (kvp.Value.Count <= 1) continue;
-                string enumName = Enum.IsDefined(_enumType, kvp.Key)
-                    ? Enum.GetName(_enumType, kvp.Key)
-                    : $"(int){kvp.Key}";
-                _validateResults.Add($"── Duplicate key: {enumName} ({kvp.Key}) ──");
-                foreach (string path in kvp.Value)
-                    _validateResults.Add($"    {path}");
-            }
-
-            _validateDone = true;
-        }
-
-        // ════════════════════════════════════════════════════════════════════
-        // Logic — Manage
-        // ════════════════════════════════════════════════════════════════════
-        private void RefreshManageList()
-        {
-            if (_enumType == null) return;
-            BuildEnumLists(
-                out _manageEnumNames, out _manageEnumInts,
-                out _, out _);
-
-            var dbEntryInts = GetDatabaseEntryInts();
-            _manageInDatabase    = new bool[_manageEnumInts.Length];
-            _manageDisplayLabels = new string[_manageEnumInts.Length];
-
-            for (int i = 0; i < _manageEnumInts.Length; i++)
-            {
-                int iv = _manageEnumInts[i];
-                _manageInDatabase[i] = dbEntryInts.Contains(iv);
-                bool hasSO   = _cachedAssetsByEnumInt.ContainsKey(iv);
-                string dbTag = _manageInDatabase[i] ? " [DB]" : "";
-                string soTag = hasSO ? "●" : "○";
-                _manageDisplayLabels[i] = $"{soTag} {_manageEnumNames[i]}  ({iv}){dbTag}";
-            }
-
-            _manageEnumIndex = 0;
-        }
-
-        private bool IsManagedSOPresent(int enumIdx)
-        {
-            if (_manageEnumInts == null || enumIdx >= _manageEnumInts.Length) return false;
-            return _cachedAssetsByEnumInt.ContainsKey(_manageEnumInts[enumIdx]);
-        }
-
-        private void ManageAddByEnum(int enumIntValue)
-        {
-            ScriptableObject asset = FindCachedAsset(enumIntValue);
-            if (asset != null)
-            {
-                ManageAddSO(asset);
-                return;
-            }
-            Debug.LogWarning($"[PropertySOManager] No cached asset found for int key {enumIntValue}");
-        }
-
-        private void ManageRemoveByEnum(int enumIntValue)
-        {
-            ScriptableObject asset = FindCachedAsset(enumIntValue);
-            if (asset != null)
-            {
-                ManageRemoveSO(asset);
-                return;
-            }
-            Debug.LogWarning($"[PropertySOManager] No cached asset found for int key {enumIntValue}");
-        }
-
-        private void ManageAddSO(ScriptableObject so)
-        {
-            if (!PropertyDatabaseEntryEditorService.TryAdd(_databaseSO, so, out string message))
-            {
-                Debug.Log($"[PropertySOManager] {message}");
-                return;
-            }
-
-            if (_manageEnumNames != null) RefreshManageList();
-            Debug.Log($"[PropertySOManager] {message}");
-        }
-
-        private void ManageRemoveSO(ScriptableObject so)
-        {
-            if (!PropertyDatabaseEntryEditorService.TryRemove(_databaseSO, so, out string message))
-            {
-                Debug.LogWarning($"[PropertySOManager] {message}");
-                return;
-            }
-
-            if (_manageEnumNames != null) RefreshManageList();
-            Debug.Log($"[PropertySOManager] {message}");
-        }
-
-        private bool IsSoInDatabase(ScriptableObject so)
-        {
-            return PropertyDatabaseEntryEditorService.Contains(_databaseSO, so);
-        }
-
-        private HashSet<int> GetDatabaseEntryInts()
-        {
-            var result = new HashSet<int>();
-            if (_databaseSO == null) return result;
-            var serialized  = new SerializedObject(_databaseSO);
-            var entriesProp = serialized.FindProperty("entries");
-            if (entriesProp == null) return result;
-            for (int i = 0; i < entriesProp.arraySize; i++)
-            {
-                if (entriesProp.GetArrayElementAtIndex(i).objectReferenceValue is ScriptableObject so)
-                    result.Add(GetEnumIntFromSO(so));
-            }
-            return result;
-        }
-
-        // ════════════════════════════════════════════════════════════════════
-        // Shared helpers
-        // ════════════════════════════════════════════════════════════════════
-
-        /// <summary>
-        /// Performs the window's only AssetDatabase folder search. Open, Create,
-        /// Manage, and Validate subsequently use the resulting in-memory cache.
-        /// </summary>
         private void RefreshSharedCache()
         {
-            ClearSharedCache();
-
-            if (_entryType == null || _enumType == null)
-                return;
-
-            if (!AssetDatabase.IsValidFolder(_sharedScanFolder))
+            _cachedEntryAssets.Clear(); _cachedAssetsById.Clear(); _validateResults.Clear(); _hasScannedSharedFolder = false;
+            string folder = ResolvedScanFolder;
+            if (_entryType == null || !AssetDatabase.IsValidFolder(folder)) return;
+            foreach (string guid in AssetDatabase.FindAssets("t:" + _entryType.Name, new[] { folder }))
             {
-                Debug.LogWarning($"[PropertySOManager] Folder not found: {_sharedScanFolder}");
-                return;
+                var asset = AssetDatabase.LoadAssetAtPath<PropertyEntry>(AssetDatabase.GUIDToAssetPath(guid));
+                if (asset == null || !_entryType.IsInstanceOfType(asset)) continue;
+                _cachedEntryAssets.Add(asset);
+                if (!_cachedAssetsById.TryGetValue(asset.FixedId ?? "", out var group)) _cachedAssetsById[asset.FixedId ?? ""] = group = new();
+                group.Add(asset);
             }
-
-            foreach (ScriptableObject asset in LoadAllEntryAssets(_sharedScanFolder))
-                AddAssetToSharedCache(asset);
-
+            _cachedEntryAssets.Sort((a, b) => string.Compare(a.StringKey, b.StringKey, StringComparison.OrdinalIgnoreCase));
             _hasScannedSharedFolder = true;
-            RefreshOpenEnumList();
-            RefreshManageList();
         }
 
-        private void ClearSharedCache()
+        private void ManageAddSO(ScriptableObject entry)
         {
-            _cachedEntryAssets.Clear();
-            _cachedAssetsByEnumInt.Clear();
-            _hasScannedSharedFolder = false;
-
-            _openEnumNames = null;
-            _openEnumInts = null;
-            _openHasSO = null;
-            _openDisplayLabels = null;
-
-            _manageEnumNames = null;
-            _manageEnumInts = null;
-            _manageInDatabase = null;
-            _manageDisplayLabels = null;
-
-            _validateResults.Clear();
-            _validateDone = false;
+            if (!PropertyDatabaseEntryEditorService.TryAdd(_databaseSO, entry, out string message))
+                throw new InvalidOperationException(message);
         }
 
-        private void AddAssetToSharedCache(ScriptableObject asset)
+        private void DrawValidateSection()
         {
-            if (asset == null || _cachedEntryAssets.Contains(asset))
-                return;
-
-            _cachedEntryAssets.Add(asset);
-
-            int enumInt = GetEnumIntFromSO(asset);
-            if (!_cachedAssetsByEnumInt.TryGetValue(enumInt, out List<ScriptableObject> assetsForKey))
-            {
-                assetsForKey = new List<ScriptableObject>();
-                _cachedAssetsByEnumInt.Add(enumInt, assetsForKey);
-            }
-
-            assetsForKey.Add(asset);
+            _foldValidate = EditorGUILayout.Foldout(_foldValidate, "Validate Scan", true);
+            if (!_foldValidate) return;
+            EditorGUI.BeginChangeCheck();
+            _scanFolder = PropertyDatabasePaths.FolderField("Scan Folder Override", _scanFolder);
+            if (EditorGUI.EndChangeCheck()) { _hasScannedSharedFolder = false; _validateResults.Clear(); }
+            EditorGUILayout.LabelField("Effective folder: " + ResolvedScanFolder, EditorStyles.wordWrappedMiniLabel);
+            EditorGUILayout.LabelField("Blank uses the database scan configuration. Scanning never registers assets.", EditorStyles.wordWrappedMiniLabel);
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("Refresh Scan")) RefreshSharedCache();
+            if (GUILayout.Button("Run Validate")) ValidateScan();
+            EditorGUILayout.EndHorizontal();
+            EditorGUILayout.LabelField(_hasScannedSharedFolder ? "Scanned assets: " + _cachedEntryAssets.Count : "Scan not ready.", EditorStyles.miniLabel);
+            foreach (string message in _validateResults) EditorGUILayout.LabelField(message, EditorStyles.wordWrappedLabel);
         }
 
-        private ScriptableObject FindCachedAsset(int enumIntValue)
+        private void ValidateScan()
         {
-            return _cachedAssetsByEnumInt.TryGetValue(enumIntValue, out List<ScriptableObject> assets)
-                   && assets.Count > 0
-                ? assets[0]
-                : null;
-        }
-
-        /// <summary>
-        /// Builds enum name/int/has-SO/label arrays from the shared cache.
-        /// </summary>
-        private void BuildEnumLists(
-            out string[] outNames, out int[] outInts,
-            out bool[] outHasSO, out string[] outLabels)
-        {
-            Array    enumValues = Enum.GetValues(_enumType);
-            string[] enumNames  = Enum.GetNames(_enumType);
-
-            outNames  = enumNames;
-            outInts   = new int[enumValues.Length];
-            outHasSO  = new bool[enumValues.Length];
-            outLabels = new string[enumValues.Length];
-
-            for (int i = 0; i < enumValues.Length; i++)
-            {
-                int iv         = Convert.ToInt32(enumValues.GetValue(i));
-                outInts[i]   = iv;
-                outHasSO[i]  = _cachedAssetsByEnumInt.ContainsKey(iv);
-                outLabels[i] = outHasSO[i]
-                    ? $"● {enumNames[i]}  ({iv})"
-                    : $"○ {enumNames[i]}  ({iv})";
-            }
-        }
-
-        private List<ScriptableObject> LoadAllEntryAssets(string folder)
-        {
-            var result = new List<ScriptableObject>();
-            if (_entryType == null) return result;
-
-            string searchPath = string.IsNullOrWhiteSpace(folder) ? "Assets" : folder;
-            if (!AssetDatabase.IsValidFolder(searchPath))
-            {
-                Debug.LogWarning($"[PropertySOManager] Folder not found: {searchPath}");
-                return result;
-            }
-
-            string[] guids = AssetDatabase.FindAssets($"t:{_entryType.Name}", new[] { searchPath });
-            foreach (string guid in guids)
-            {
-                string path  = AssetDatabase.GUIDToAssetPath(guid);
-                var    asset = AssetDatabase.LoadAssetAtPath(path, _entryType) as ScriptableObject;
-                if (asset != null) result.Add(asset);
-            }
-            return result;
-        }
-
-        private static int GetEnumIntFromSO(ScriptableObject so)
-        {
-            if (so == null) return 0;
-            var sp = new SerializedObject(so).FindProperty("enumKey");
-            return sp != null ? sp.intValue : 0;
-        }
-
-        private static string AbsoluteToAssetPath(string absolute)
-        {
-            string full        = Path.GetFullPath(absolute).Replace('\\', '/');
-            string dataPath    = Application.dataPath.Replace('\\', '/');
-            string projectRoot = dataPath.Substring(0, dataPath.Length - "Assets".Length);
-            return full.StartsWith(projectRoot)
-                ? full.Substring(projectRoot.Length)
-                : absolute;
-        }
-
-        private static void DrawSeparator()
-        {
-            EditorGUILayout.Space(4);
-            Rect r = EditorGUILayout.GetControlRect(false, 1f);
-            EditorGUI.DrawRect(r, new Color(0.5f, 0.5f, 0.5f, 1f));
-            EditorGUILayout.Space(4);
+            RefreshSharedCache();
+            if (!_hasScannedSharedFolder) { _validateResults.Add("Invalid scan folder: " + ResolvedScanFolder); return; }
+            foreach (var asset in _cachedEntryAssets)
+                if (string.IsNullOrWhiteSpace(asset.FixedId) || string.IsNullOrWhiteSpace(asset.StringKey)) _validateResults.Add("Empty ID or StringKey: " + asset.name);
+            foreach (var group in _cachedAssetsById.Where(g => g.Value.Count > 1)) _validateResults.Add("Duplicate FixedId: " + group.Key);
+            foreach (var group in _cachedEntryAssets.GroupBy(e => e.StringKey, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1)) _validateResults.Add("Duplicate StringKey: " + group.Key);
+            if (_validateResults.Count == 0) _validateResults.Add("No identity/name conflicts in the scanned assets.");
         }
     }
 }

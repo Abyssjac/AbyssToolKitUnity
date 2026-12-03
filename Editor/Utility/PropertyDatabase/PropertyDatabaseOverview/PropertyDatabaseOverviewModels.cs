@@ -10,9 +10,9 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
         Normal = 0,
         MissingAsset = 1 << 0,
         NotRegistered = 1 << 1,
-        DuplicateEnumKey = 1 << 2,
+        DuplicateFixedId = 1 << 2,
         DuplicateStringKey = 1 << 3,
-        UndefinedEnumValue = 1 << 4,
+        MissingFixedId = 1 << 4,
     }
 
     internal enum PropertyDatabaseEntryAction
@@ -49,8 +49,8 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
         private readonly List<PropertyValidationIssue> issues =
             new List<PropertyValidationIssue>();
 
-        public int EnumValue { get; set; }
-        public string EnumKey { get; set; } = string.Empty;
+        public int SourceOrder { get; set; }
+        public string FixedId { get; set; } = string.Empty;
         public string StringKey { get; set; } = string.Empty;
         public string AssetFilename { get; set; } = string.Empty;
         public ScriptableObject Asset { get; set; }
@@ -106,7 +106,6 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
 
         public ScriptableObject Database { get; set; }
         public Type EntryType { get; set; }
-        public Type EnumType { get; set; }
         public IReadOnlyList<PropertyEntryViewModel> Entries => entries;
         public IReadOnlyList<PropertyValidationIssue> Issues => issues;
 
@@ -187,7 +186,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
     {
         public string RootGroupingId { get; set; } = PropertyOverviewIds.NoGrouping;
         public string SecondaryGroupingId { get; set; } = PropertyOverviewIds.NoGrouping;
-        public string SortingId { get; set; } = PropertyOverviewIds.EnumSort;
+        public string SortingId { get; set; } = PropertyOverviewIds.EntryOrderSort;
         public bool ShowMissing { get; set; } = true;
         public string SearchText { get; set; } = string.Empty;
     }

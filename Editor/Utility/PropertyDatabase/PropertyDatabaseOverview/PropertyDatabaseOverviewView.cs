@@ -25,8 +25,8 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
         public event Action<PropertyEntryViewModel> EntrySelected;
         public event Action<PropertyEntryViewModel, PropertyDatabaseEntryAction>
             DatabaseActionRequested;
-        public event Action<int, bool> DeveloperSelectionChanged;
-        public event Action<int> DeveloperPurgeRequested;
+        public event Action<string, bool> DeveloperSelectionChanged;
+        public event Action<string> DeveloperPurgeRequested;
 
         public void ClearContent()
         {
@@ -40,7 +40,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             IPropertyDatabaseOverviewProvider provider,
             string viewKeyPrefix,
             bool developerMode,
-            ISet<int> developerSelection)
+            ISet<string> developerSelection)
         {
             ClearContent();
 
@@ -79,21 +79,21 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
                 cards[i].SetSelected(ReferenceEquals(cards[i].Entry, selected));
         }
 
-        public void SetDeveloperSelection(ISet<int> selectedEnumValues)
+        public void SetDeveloperSelection(ISet<string> selectedIds)
         {
             for (int i = 0; i < cards.Count; i++)
                 cards[i].SetDeveloperSelected(
-                    selectedEnumValues != null &&
-                    selectedEnumValues.Contains(cards[i].Entry.EnumValue));
+                    selectedIds != null &&
+                    selectedIds.Contains(cards[i].Entry.FixedId));
         }
 
-        public IReadOnlyCollection<int> GetVisiblePurgeableEnumValues()
+        public IReadOnlyCollection<string> GetVisiblePurgeableFixedIds()
         {
-            var values = new HashSet<int>();
+            var values = new HashSet<string>();
             for (int i = 0; i < cards.Count; i++)
             {
-                int value = cards[i].Entry.EnumValue;
-                if (value != 0)
+                string value = cards[i].Entry.FixedId;
+                if (!string.IsNullOrWhiteSpace(value))
                     values.Add(value);
             }
 
@@ -136,7 +136,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             string viewKeyPrefix,
             int depth,
             bool developerMode,
-            ISet<int> developerSelection)
+            ISet<string> developerSelection)
         {
             var foldout = new Foldout
             {
@@ -179,7 +179,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             IPropertyDatabaseOverviewProvider provider,
             string viewKeyPrefix,
             bool developerMode,
-            ISet<int> developerSelection)
+            ISet<string> developerSelection)
         {
             var foldout = new Foldout
             {
@@ -222,7 +222,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             VisualElement parent,
             IPropertyDatabaseOverviewProvider provider,
             bool developerMode,
-            ISet<int> developerSelection)
+            ISet<string> developerSelection)
         {
             IReadOnlyList<PropertyCardField> cardFields = BuildCardFields(entry, provider);
 
@@ -230,14 +230,14 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
                 entry,
                 cardFields,
                 developerMode,
-                developerSelection != null && developerSelection.Contains(entry.EnumValue));
+                developerSelection != null && developerSelection.Contains(entry.FixedId));
             card.RegisterCallback<ClickEvent>(_ => EntrySelected?.Invoke(entry));
             card.DatabaseActionRequested += (selectedEntry, action) =>
                 DatabaseActionRequested?.Invoke(selectedEntry, action);
-            card.DeveloperSelectionChanged += (enumValue, selected) =>
-                DeveloperSelectionChanged?.Invoke(enumValue, selected);
-            card.DeveloperPurgeRequested += enumValue =>
-                DeveloperPurgeRequested?.Invoke(enumValue);
+            card.DeveloperSelectionChanged += (fixedId, selected) =>
+                DeveloperSelectionChanged?.Invoke(fixedId, selected);
+            card.DeveloperPurgeRequested += fixedId =>
+                DeveloperPurgeRequested?.Invoke(fixedId);
             cards.Add(card);
             parent.Add(card);
         }
@@ -251,7 +251,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
 
             var fields = new List<PropertyCardField>
             {
-                new PropertyCardField("EnumKey", entry.EnumKey),
+                new PropertyCardField("FixedId", entry.FixedId),
                 new PropertyCardField(
                     "StringKey",
                     string.IsNullOrWhiteSpace(entry.StringKey) ? "—" : entry.StringKey,
@@ -318,16 +318,16 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
                 developerSelectionToggle = new Toggle("Select for purge")
                 {
                     value = developerSelected,
-                    tooltip = entry.EnumValue == 0
-                        ? "Enum value 0 is protected and cannot be purged."
-                        : "Select this enum key for a batch purge.",
+                    tooltip = string.IsNullOrWhiteSpace(entry.FixedId)
+                        ? "A missing FixedId cannot be purged."
+                        : "Select this fixed ID for a batch purge.",
                 };
                 developerSelectionToggle.style.marginBottom = 5f;
-                developerSelectionToggle.SetEnabled(entry.EnumValue != 0);
+                developerSelectionToggle.SetEnabled(!string.IsNullOrWhiteSpace(entry.FixedId));
                 developerSelectionToggle.RegisterCallback<ClickEvent>(evt =>
                     evt.StopPropagation());
                 developerSelectionToggle.RegisterValueChangedCallback(evt =>
-                    DeveloperSelectionChanged?.Invoke(entry.EnumValue, evt.newValue));
+                    DeveloperSelectionChanged?.Invoke(entry.FixedId, evt.newValue));
                 Add(developerSelectionToggle);
             }
 
@@ -352,8 +352,8 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
         public PropertyEntryViewModel Entry { get; }
         public event Action<PropertyEntryViewModel, PropertyDatabaseEntryAction>
             DatabaseActionRequested;
-        public event Action<int, bool> DeveloperSelectionChanged;
-        public event Action<int> DeveloperPurgeRequested;
+        public event Action<string, bool> DeveloperSelectionChanged;
+        public event Action<string> DeveloperPurgeRequested;
 
         public void SetSelected(bool selected)
         {
@@ -418,7 +418,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             {
                 text = !hasAsset ? "No SO" : action.ToString(),
                 tooltip = !hasAsset
-                    ? "This enum key has no ScriptableObject to register."
+                    ? "This fixed ID has no ScriptableObject to register."
                     : action == PropertyDatabaseEntryAction.Add
                         ? "Add this ScriptableObject to the selected database."
                         : "Remove this ScriptableObject reference from the selected database.",
@@ -438,17 +438,12 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
 
         private void AddDeveloperAction(PropertyEntryViewModel entry)
         {
-            bool canPurge = entry.EnumValue != 0;
-            bool enumIsUndefined =
-                (entry.State & PropertyEntryState.UndefinedEnumValue) != 0;
+            bool canPurge = !string.IsNullOrWhiteSpace(entry.FixedId);
+
             var button = new Button
             {
-                text = enumIsUndefined ? "Purge SO Only" : "Purge SO + EnumKey",
-                tooltip = canPurge
-                    ? enumIsUndefined
-                        ? "Move every matching SO asset to the Recycle Bin. The enum value is already undefined."
-                        : "Remove this enum key and move every matching SO asset to the Recycle Bin."
-                    : "Enum value 0 is protected and cannot be purged.",
+                text = "Purge Property",
+                tooltip = canPurge ? "Remove matching Property assets after reference validation." : "FixedId is missing.",
             };
             button.style.alignSelf = Align.FlexEnd;
             button.style.minWidth = 132f;
@@ -460,7 +455,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             {
                 evt.StopPropagation();
                 if (canPurge)
-                    DeveloperPurgeRequested?.Invoke(entry.EnumValue);
+                    DeveloperPurgeRequested?.Invoke(entry.FixedId);
             });
             Add(button);
         }
@@ -569,9 +564,9 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
 
             if (entry.Asset == null)
             {
-                title.text = entry.EnumKey;
+                title.text = entry.StringKey;
                 var missing = new Label(
-                    "This enum key has no matching ScriptableObject, so there is nothing to edit.");
+                    "This fixed ID has no matching ScriptableObject, so there is nothing to edit.");
                 missing.style.whiteSpace = WhiteSpace.Normal;
                 missing.style.marginTop = 4f;
                 Add(missing);

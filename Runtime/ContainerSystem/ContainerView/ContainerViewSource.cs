@@ -2,30 +2,30 @@ using System;
 using System.Collections.Generic;
 
 /// <summary>
-/// Wraps a legacy <see cref="Container{TEnum}"/> as an observable container view source.
+/// Wraps a legacy <see cref="Container{TKey}"/> as an observable container view source.
 /// </summary>
-public class ContainerViewSource<TEnum> : IContainerEntrySource<TEnum> where TEnum : struct
+public class ContainerViewSource<TKey> : IContainerEntrySource<TKey>
 {
-    private readonly Container<TEnum> container;
+    private readonly Container<TKey> container;
 
     public event Action OnSourceChanged;
 
-    public ContainerViewSource(Container<TEnum> container)
+    public ContainerViewSource(Container<TKey> container)
     {
         this.container = container;
         this.container.OnContainerChanged += HandleContainerChanged;
     }
 
-    public List<(TEnum key, int count)> GetEntries()
+    public List<(TKey key, int count)> GetEntries()
     {
-        var result = new List<(TEnum key, int count)>();
-        IReadOnlyList<ContainerSlot<TEnum>> slots = container.Slots;
+        var result = new List<(TKey key, int count)>();
+        IReadOnlyList<ContainerSlot<TKey>> slots = container.Slots;
 
         for (int i = 0; i < slots.Count; i++)
         {
-            ContainerSlot<TEnum> slot = slots[i];
+            ContainerSlot<TKey> slot = slots[i];
             if (!slot.IsEmpty)
-                result.Add((slot.ItemEnum, slot.ItemCount));
+                result.Add((slot.ItemId, slot.ItemCount));
         }
 
         return result;

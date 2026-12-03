@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Abyss.Audio
 {
     [CreateAssetMenu(menuName = "AllProperties/SfxCue", fileName = "Sfx_")]
-    public sealed class SfxCue : EnumStringKeyedProperty<Key_Sfx>
+    public sealed class SfxCue : PropertyEntry
     {
         [SerializeField] private AudioClip[] clips = new AudioClip[0];
         [SerializeField] private AudioBus bus = AudioBus.UI;

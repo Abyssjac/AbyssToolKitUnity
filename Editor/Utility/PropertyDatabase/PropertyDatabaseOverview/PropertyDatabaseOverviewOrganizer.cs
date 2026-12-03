@@ -87,7 +87,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             }
 
             tree.Groups.AddRange(roots);
-            tree.MissingEntries.Sort(new EntryComparer(new EnumKeySortingStrategy()));
+            tree.MissingEntries.Sort(new EntryComparer(new EntryOrderSortingStrategy()));
             return tree;
         }
 
@@ -214,7 +214,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
             string fallbackId)
         {
             if (strategies == null || strategies.Count == 0)
-                return new EnumKeySortingStrategy();
+                return new EntryOrderSortingStrategy();
 
             for (int i = 0; i < strategies.Count; i++)
                 if (strategies[i].Id == requestedId) return strategies[i];
@@ -229,7 +229,7 @@ namespace JackyUtility.Editor.PropertyDatabaseOverview
 
             public EntryComparer(IPropertySortingStrategy sortingStrategy)
             {
-                sorting = sortingStrategy ?? new EnumKeySortingStrategy();
+                sorting = sortingStrategy ?? new EntryOrderSortingStrategy();
             }
 
             public int Compare(PropertyEntryViewModel x, PropertyEntryViewModel y)

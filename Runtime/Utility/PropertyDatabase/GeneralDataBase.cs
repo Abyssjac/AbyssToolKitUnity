@@ -1,184 +1,136 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace JackyUtility 
+namespace JackyUtility
 {
-    public interface IEnumStringKeyedEntry<TEnum> where TEnum : struct
+    public interface IPropertyEntry
     {
-        TEnum EnumKey { get; }
+        string FixedId { get; }
         string StringKey { get; }
     }
-
-    public abstract class EnumStringKeyedProperty<TEnum> : ScriptableObject, IEnumStringKeyedEntry<TEnum>
-        where TEnum : struct
+    /// <summary>Fixed identity is serialized once. StringKey is an editable designer label.</summary>
+    public abstract class PropertyEntry : ScriptableObject, IPropertyEntry
     {
-        [SerializeField] private TEnum enumKey;
-        [SerializeField] private string stringKey;
-
-        public TEnum EnumKey => enumKey;
+        [SerializeField] private string fixedId = "";
+        [SerializeField] private string stringKey = "";
+#if UNITY_EDITOR
+        [SerializeField, HideInInspector] private string sourceAssetGuid = "";
+#endif
+        public string FixedId => fixedId;
         public string StringKey => stringKey;
-
-        protected void SetKeys(TEnum key, string keyString)
+        public virtual string DisplayLabel => StringKey;
+        /// <summary>Bind a transient runtime view; never generate identity on read.</summary>
+        protected void BindIdentity(string id, string designerKey)
         {
-            enumKey = key;
-            stringKey = keyString;
+            if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("A property requires a fixed ID.", nameof(id));
+            if (!string.IsNullOrEmpty(fixedId) && !string.Equals(fixedId, id, StringComparison.Ordinal))
+                throw new InvalidOperationException("An existing property cannot be rebound to another identity.");
+            fixedId = id; stringKey = designerKey ?? "";
         }
     }
-
-    public abstract class EnumStringKeyedDatabase<TEntry, TEnum> : ScriptableObject
-        where TEntry : ScriptableObject, IEnumStringKeyedEntry<TEnum>
-        where TEnum : struct
+    public abstract class PropertyDatabase<TEntry> : DatabaseBase
+        where TEntry : ScriptableObject, IPropertyEntry
     {
-        [SerializeField] private List<TEntry> entries = new List<TEntry>();
-
-        private Dictionary<TEnum, TEntry> byEnum;
-        private Dictionary<string, TEntry> byString;
-
+        [SerializeField] private List<TEntry> entries = new();
+        private Dictionary<string, TEntry> byId;
         public IReadOnlyList<TEntry> Entries => entries;
-        public IReadOnlyDictionary<TEnum, TEntry> ByEnum => byEnum;
-        public IReadOnlyDictionary<string, TEntry> ByString => byString;
-
         public void InitializeDictionaries()
         {
-            byEnum = new Dictionary<TEnum, TEntry>();
-            byString = new Dictionary<string, TEntry>();
-
-            for (int i = 0; i < entries.Count; i++)
+            byId = new Dictionary<string, TEntry>(StringComparer.Ordinal);
+            var duplicates = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var entry in entries)
             {
-                var entry = entries[i];
-                if (entry == null) continue;
-
-                var enumKey = entry.EnumKey;
-                var stringKey = entry.StringKey;
-
-                if (!byEnum.ContainsKey(enumKey))
-                    byEnum.Add(enumKey, entry);
-
-                if (!string.IsNullOrEmpty(stringKey) && !byString.ContainsKey(stringKey))
-                    byString.Add(stringKey, entry);
+                if (entry == null || string.IsNullOrWhiteSpace(entry.FixedId) || duplicates.Contains(entry.FixedId)) continue;
+                if (byId.ContainsKey(entry.FixedId)) { byId.Remove(entry.FixedId); duplicates.Add(entry.FixedId); }
+                else byId.Add(entry.FixedId, entry);
             }
         }
-
-        public bool TryGetByEnum(TEnum key, out TEntry entry)
+        public bool TryGetById(string id, out TEntry entry)
         {
-            EnsureInitialized();
-            return byEnum.TryGetValue(key, out entry);
+            entry = null;
+            if (string.IsNullOrEmpty(id)) return false;
+            if (byId == null) InitializeDictionaries();
+            return byId.TryGetValue(id, out entry);
         }
-
-        public TEntry GetByEnum(TEnum key)
+        public TEntry GetById(string id) => TryGetById(id, out var entry) ? entry : null;
+        public bool ValidateKeys(bool report = true)
         {
-            return TryGetByEnum(key, out var entry) ? entry : null;
-        }
-
-        public bool TryGetByString(string key, out TEntry entry)
-        {
-            EnsureInitialized();
-            if (string.IsNullOrEmpty(key))
+            bool valid = true;
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in entries)
             {
-                entry = null;
-                return false;
+                if (entry == null) { valid = false; continue; }
+                bool bad = string.IsNullOrWhiteSpace(entry.FixedId) || !ids.Add(entry.FixedId);
+                bad |= string.IsNullOrWhiteSpace(entry.StringKey) || !names.Add(entry.StringKey.Trim());
+                if (!bad) continue;
+                valid = false;
+                if (report) Debug.LogWarning("[Property Database] Empty or duplicate identity/name: " + entry.name, this);
             }
-
-            return byString.TryGetValue(key, out entry);
+            return valid;
         }
-
-        public TEntry GetByString(string key)
-        {
-            return TryGetByString(key, out var entry) ? entry : null;
-        }
-
-        private void EnsureInitialized()
-        {
-            if (byEnum == null || byString == null)
-                InitializeDictionaries();
-        }
-
 #if UNITY_EDITOR
-        protected virtual void OnValidate()
-        {
-            InitializeDictionaries();
-        }
-        [Tooltip("Folder to scan for entries (relative to Assets).\n" +
-                 "e.g. 'JackyBaseBuildingToolKit/Properties'\n" +
-                 "Leave empty to scan entire project.")]
-        [SerializeField] private string scanFolder = "";
-
-        /// <summary>
-        /// Editor-only: Scan a folder (or entire project if scanFolder is empty)
-        /// for all SO assets of type TEntry and populate the entries list.
-        /// </summary>
+        [SerializeField, PropertyScanFolder, Tooltip("Blank scans this Database asset's folder. Otherwise paste a complete Assets/... or Packages/... folder path. Legacy Assets-relative folders remain supported.")]
+        private string scanFolder = "";
+        protected virtual void OnValidate() => InitializeDictionaries();
         [ContextMenu("Collect Entries From Folder")]
         protected void EditorCollectFromFolder()
         {
-            string searchPath = string.IsNullOrWhiteSpace(scanFolder)
-                ? "Assets"
-                : "Assets/" + scanFolder.TrimStart('/');
-
-            if (!UnityEditor.AssetDatabase.IsValidFolder(searchPath))
+            string folder = PropertyDatabaseAssetPaths.NormalizeScanFolder(scanFolder, this);
+            if (!UnityEditor.AssetDatabase.IsValidFolder(folder)) { Debug.LogWarning("Invalid property scan folder: " + folder, this); return; }
+            var paths = new List<string>();
+            foreach (var guid in UnityEditor.AssetDatabase.FindAssets("t:" + typeof(TEntry).Name, new[] { folder })) paths.Add(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+            paths.Sort(StringComparer.Ordinal);
+            var discovered = new List<TEntry>();
+            foreach (var path in paths)
             {
-                Debug.LogWarning($"[{GetType().Name}] Folder not found: '{searchPath}'. Check the scanFolder field.");
-                return;
+                var entry = UnityEditor.AssetDatabase.LoadAssetAtPath<TEntry>(path);
+                if (entry != null && !discovered.Contains(entry)) discovered.Add(entry);
             }
-
-            var guids = UnityEditor.AssetDatabase.FindAssets(
-                $"t:{typeof(TEntry).Name}", new[] { searchPath });
-
-            entries.Clear();
-
-            for (int i = 0; i < guids.Length; i++)
-            {
-                string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guids[i]);
-                var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<TEntry>(path);
-                if (asset != null)
-                    entries.Add(asset);
-            }
-
-            entries.Sort((a, b) =>
-                Comparer<TEnum>.Default.Compare(a.EnumKey, b.EnumKey));
-
-            InitializeDictionaries();
-            UnityEditor.EditorUtility.SetDirty(this);
-            Debug.Log($"[{GetType().Name}] Collected {entries.Count} entries of type " +
-                      $"{typeof(TEntry).Name} from '{searchPath}'.");
+            // Preserve authored order; fixed IDs never define presentation order.
+            entries.RemoveAll(e => e == null || !discovered.Contains(e));
+            foreach (var entry in discovered) if (!entries.Contains(entry)) entries.Add(entry);
+            InitializeDictionaries(); UnityEditor.EditorUtility.SetDirty(this);
         }
-
-        [ContextMenu("Test Void")]
-        public void EditorTestVoid()
-        {
-            Debug.Log($"[{GetType().Name}] Test Void called. This is just a placeholder for testing context menu.");
-        }
-
-        /// <summary>
-        /// Editor-only: adds one entry while preserving the same ordering and
-        /// dictionary state used by a folder collection.
-        /// </summary>
         protected void EditorRegisterEntry(TEntry entry)
         {
-            if (entry == null || entries.Contains(entry))
-                return;
-
-            entries.Add(entry);
-            entries.Sort((a, b) =>
-                Comparer<TEnum>.Default.Compare(a.EnumKey, b.EnumKey));
-            InitializeDictionaries();
-            UnityEditor.EditorUtility.SetDirty(this);
+            if (entry == null || entries.Contains(entry)) return;
+            entries.Add(entry); InitializeDictionaries(); UnityEditor.EditorUtility.SetDirty(this);
         }
-
-        /// <summary>
-        /// Editor-only counterpart to <see cref="EditorRegisterEntry"/>.
-        /// It removes only the supplied entry, preserving the database asset
-        /// and all remaining key mappings.
-        /// </summary>
         protected bool EditorUnregisterEntry(TEntry entry)
         {
-            if (entry == null || !entries.Remove(entry))
-                return false;
-
-            InitializeDictionaries();
-            UnityEditor.EditorUtility.SetDirty(this);
-            return true;
+            if (entry == null || !entries.Remove(entry)) return false;
+            InitializeDictionaries(); UnityEditor.EditorUtility.SetDirty(this); return true;
         }
 #endif
     }
+#if UNITY_EDITOR
+    public sealed class PropertyScanFolderAttribute : PropertyAttribute { }
 
+    /// <summary>Shared by database scans and editor tools; no implicit project-wide scan for saved databases.</summary>
+    public static class PropertyDatabaseAssetPaths
+    {
+        public static string ResolveScanFolder(ScriptableObject database)
+        {
+            string value = database == null ? "" : new UnityEditor.SerializedObject(database).FindProperty("scanFolder")?.stringValue;
+            return NormalizeScanFolder(value, database);
+        }
+
+        public static string NormalizeScanFolder(string value, ScriptableObject database)
+        {
+            string folder = (value ?? "").Trim().Replace('\\', '/').TrimEnd('/');
+            if (folder.Length == 0)
+            {
+                string assetPath = UnityEditor.AssetDatabase.GetAssetPath(database);
+                return string.IsNullOrEmpty(assetPath) ? "Assets" : System.IO.Path.GetDirectoryName(assetPath).Replace('\\', '/');
+            }
+            if (folder == "Assets" || folder.StartsWith("Assets/", StringComparison.Ordinal) || folder.StartsWith("Packages/", StringComparison.Ordinal))
+                return folder;
+            // Retain old serialized Assets-relative configurations only when that directory exists.
+            string legacy = "Assets/" + folder;
+            return UnityEditor.AssetDatabase.IsValidFolder(legacy) ? legacy : folder;
+        }
+    }
+#endif
 }

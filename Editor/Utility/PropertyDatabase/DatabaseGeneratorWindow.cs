@@ -1,245 +1,183 @@
 using System;
 using System.IO;
+using System.Text.RegularExpressions;
 using UnityEditor;
+using UnityEditor.Compilation;
 using UnityEngine;
 
 namespace JackyUtility
 {
-    /// <summary>
-    /// Generates a stable enum key, matching Property, and Database script set
-    /// for the EnumStringKeyed database system.
-    /// </summary>
-    public class DatabaseGeneratorWindow : EditorWindow
+    public partial class PropertySOManagerWindow
     {
-        private static readonly string[] EnumStorageNames = { "int", "byte" };
+        [SerializeField] private string _family = "New";
+        [SerializeField] private string _scriptOutput = "Assets/NewToolKit/Scripts";
+        [SerializeField] private string _assetOutput = "Assets/NewToolKit/Data";
+        [SerializeField] private string _defaultKey = "new.default";
 
-        private string _enumName = "Key_NewPP";
-        private string _propertyClassName = "NewProperty";
-        private string _databaseClassName = "NewDatabase";
-        private string _outputFolder = "Assets/NewToolKit";
-        private int _enumStorageIndex;
-        private Vector2 _scroll;
-        private GUIStyle _previewStyle;
-
-        [MenuItem("AbyssTools/DBManagement/Database Generator")]
-        public static void ShowWindow() =>
-            GetWindow<DatabaseGeneratorWindow>("Database Generator").Show();
-
-        private void OnGUI()
+        private void DrawGenerator()
         {
-            _previewStyle = _previewStyle ?? new GUIStyle(EditorStyles.helpBox)
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Generate Database", EditorStyles.boldLabel);
+            using (new EditorGUI.DisabledScope(DatabaseGenerationService.HasPending))
             {
-                fontSize = 11,
-                wordWrap = false,
-                richText = false,
-                fontStyle = FontStyle.Normal,
-            };
-
-            _scroll = EditorGUILayout.BeginScrollView(_scroll);
-            EditorGUILayout.Space(6);
-            EditorGUILayout.LabelField("Database Generator", EditorStyles.boldLabel);
-            DrawSeparator();
-
-            _enumName = EditorGUILayout.TextField("Enum Name", _enumName);
-            _propertyClassName = EditorGUILayout.TextField("Property Class", _propertyClassName);
-            _databaseClassName = EditorGUILayout.TextField("Database Class", _databaseClassName);
-            _enumStorageIndex = EditorGUILayout.Popup("Enum Storage", _enumStorageIndex, EnumStorageNames);
-            _outputFolder = EditorGUILayout.TextField("Output Folder", _outputFolder);
-
-            EditorGUILayout.HelpBox(
-                "int is the recommended default. Use byte only when a compact network/storage key is required (maximum 255 IDs).",
-                MessageType.Info);
-
-            EditorGUILayout.Space(4);
-            EditorGUILayout.LabelField("Files that will be created:", EditorStyles.miniLabel);
-            EditorGUILayout.LabelField($"  {_outputFolder}/{_enumName}.cs", EditorStyles.miniLabel);
-            EditorGUILayout.LabelField($"  {_outputFolder}/{_propertyClassName}.cs", EditorStyles.miniLabel);
-            EditorGUILayout.LabelField($"  {_outputFolder}/{_databaseClassName}.cs", EditorStyles.miniLabel);
-
-            DrawSeparator();
-            DrawPreview(_enumName + ".cs", BuildEnumSource());
-            DrawPreview(_propertyClassName + ".cs", BuildPropertySource());
-            DrawPreview(_databaseClassName + ".cs", BuildDatabaseSource());
-            DrawSeparator();
-
-            string warning;
-            bool valid = IsInputValid(out warning);
-            if (!valid)
-                EditorGUILayout.HelpBox(warning, MessageType.Warning);
-
-            using (new EditorGUI.DisabledScope(!valid))
-            {
-                if (GUILayout.Button("Generate Files", GUILayout.Height(30)))
-                    GenerateFiles();
+                string next = EditorGUILayout.TextField("Family", _family);
+                if (next != _family && _defaultKey == _family.ToLowerInvariant() + ".default")
+                    _defaultKey = next.ToLowerInvariant() + ".default";
+                _family = next;
+                _scriptOutput = PropertyDatabasePaths.FolderField("Script Output Folder", _scriptOutput);
+                _assetOutput = PropertyDatabasePaths.FolderField("SO Output Folder", _assetOutput);
+                _defaultKey = EditorGUILayout.TextField("Default StringKey", _defaultKey);
+                EditorGUILayout.HelpBox("Creates two scripts, then waits for successful compilation before creating a database and its registered default Property. Blank database Scan Folder uses its own asset directory.", MessageType.Info);
+                EditorGUILayout.LabelField(_family + "Property.cs / " + _family + "Database.cs\n" + _family + "Database.asset / SO_" + _family + "_Default.asset", EditorStyles.wordWrappedLabel);
+                if (GUILayout.Button("Generate Database + Default Property"))
+                {
+                    try { DatabaseGenerationService.BeginGeneration(_family, _scriptOutput, _assetOutput, _defaultKey); GUIUtility.ExitGUI(); }
+                    catch (ExitGUIException) { throw; }
+                    catch (Exception error) { EditorUtility.DisplayDialog("Cannot Generate", error.Message, "OK"); }
+                }
             }
+            if (!DatabaseGenerationService.HasPending) return;
+            EditorGUILayout.HelpBox(DatabaseGenerationService.Status, MessageType.Info);
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("Retry After Compilation")) DatabaseGenerationService.CompletePending();
+            if (GUILayout.Button("Cancel Pending Creation")) DatabaseGenerationService.Cancel();
+            EditorGUILayout.EndHorizontal();
+            EditorGUILayout.LabelField("Cancel keeps scripts and any assets already created.", EditorStyles.wordWrappedMiniLabel);
+            Repaint();
+        }
+    }
 
-            EditorGUILayout.Space(6);
-            EditorGUILayout.EndScrollView();
+    // Compatibility for callers of the former standalone window; there is only one menu/window now.
+    public sealed class DatabaseGeneratorWindow : EditorWindow
+    {
+        public static void ShowWindow() => PropertySOManagerWindow.ShowGenerator();
+        private void OnEnable() => EditorApplication.delayCall += Redirect;
+        private void OnDisable() => EditorApplication.delayCall -= Redirect;
+        private void Redirect() { if (this == null) return; ShowWindow(); Close(); }
+    }
+
+    public partial class PropertySOManagerWindow
+    {
+        internal static void ShowGenerator()
+        {
+            var window = GetWindow<PropertySOManagerWindow>("Property SO Manager");
+            window._tab = 1; window.Show();
+        }
+    }
+
+    [InitializeOnLoad]
+    internal static class DatabaseGenerationService
+    {
+        private const string PendingKey = "Abyss.PropertyDatabase.Generation.v1";
+        [Serializable] private sealed class Job
+        {
+            public string family, propertyScript, databaseScript, propertyAsset, databaseAsset, key;
+            public string databaseGuid = "", propertyGuid = "", status = "Waiting for script compilation.";
+        }
+        public static bool HasPending => !string.IsNullOrEmpty(SessionState.GetString(PendingKey, ""));
+        private static Job Read() => JsonUtility.FromJson<Job>(SessionState.GetString(PendingKey, "{}"));
+        private static void Store(Job job) => SessionState.SetString(PendingKey, JsonUtility.ToJson(job));
+        public static string Status => HasPending ? Read().status : "";
+
+        static DatabaseGenerationService()
+        {
+            QueueCompletion();
+            CompilationPipeline.compilationFinished += _ => QueueCompletion();
         }
 
-        private void DrawPreview(string fileName, string source)
+        private static void QueueCompletion()
         {
-            EditorGUILayout.LabelField("Preview  --  " + fileName, EditorStyles.boldLabel);
-            EditorGUILayout.TextArea(source, _previewStyle, GUILayout.ExpandHeight(false));
-            EditorGUILayout.Space(4);
+            EditorApplication.update -= CompleteWhenReady;
+            EditorApplication.update += CompleteWhenReady;
+        }
+        private static void CompleteWhenReady()
+        {
+            if (HasPending && (EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlayingOrWillChangePlaymode)) return;
+            EditorApplication.update -= CompleteWhenReady;
+            CompletePending();
         }
 
-        private bool IsInputValid(out string warning)
+        public static void BeginGeneration(string family, string scripts, string assets, string key)
         {
-            if (string.IsNullOrWhiteSpace(_enumName))
-            { warning = "Enum Name cannot be empty."; return false; }
-
-            if (string.IsNullOrWhiteSpace(_propertyClassName))
-            { warning = "Property Class cannot be empty."; return false; }
-
-            if (string.IsNullOrWhiteSpace(_databaseClassName))
-            { warning = "Database Class cannot be empty."; return false; }
-
-            if (string.IsNullOrWhiteSpace(_outputFolder))
-            { warning = "Output Folder cannot be empty."; return false; }
-
-            if (!IsValidIdentifier(_enumName))
-            { warning = $"'{_enumName}' is not a valid C# identifier."; return false; }
-
-            if (!IsValidIdentifier(_propertyClassName))
-            { warning = $"'{_propertyClassName}' is not a valid C# identifier."; return false; }
-
-            if (!IsValidIdentifier(_databaseClassName))
-            { warning = $"'{_databaseClassName}' is not a valid C# identifier."; return false; }
-
-            string propertyFamily;
-            if (!TryGetFamilyName(_propertyClassName, "Property", out propertyFamily))
-            { warning = "Property Class must use the '<Family>Property' form."; return false; }
-
-            string databaseFamily;
-            if (!TryGetFamilyName(_databaseClassName, "Database", out databaseFamily))
-            { warning = "Database Class must use the '<Family>Database' form."; return false; }
-
-            if (!string.Equals(propertyFamily, databaseFamily, StringComparison.Ordinal))
-            { warning = "Property Class and Database Class must share the same <Family> stem."; return false; }
-
-            string expectedEnumName = "Key_" + propertyFamily + "PP";
-            if (!string.Equals(_enumName, expectedEnumName, StringComparison.Ordinal))
-            { warning = $"Enum Name must be '{expectedEnumName}' for the '{propertyFamily}' family."; return false; }
-
-            warning = null;
-            return true;
-        }
-
-        private static bool IsValidIdentifier(string value)
-        {
-            if (string.IsNullOrEmpty(value)) return false;
-            if (!char.IsLetter(value[0]) && value[0] != '_') return false;
-            for (int index = 1; index < value.Length; index++)
-                if (!char.IsLetterOrDigit(value[index]) && value[index] != '_') return false;
-            return true;
-        }
-
-        private static bool TryGetFamilyName(string className, string suffix, out string familyName)
-        {
-            familyName = null;
-            if (string.IsNullOrWhiteSpace(className) ||
-                !className.EndsWith(suffix, StringComparison.Ordinal))
-                return false;
-
-            familyName = className.Substring(0, className.Length - suffix.Length);
-            return IsValidIdentifier(familyName);
-        }
-
-        private string BuildEnumSource()
-        {
-            string storageSuffix = _enumStorageIndex == 1 ? " : byte" : string.Empty;
-            return string.Join("\n", new[]
-            {
-                "// PropertySOManager Enum Source",
-                "// Stable IDs: never renumber existing values or reuse reserved values.",
-                $"public enum {_enumName}{storageSuffix}",
-                "{",
-                "    None = 0,",
-                "}",
-            });
-        }
-
-        private string BuildPropertySource()
-        {
-            string familyName;
-            TryGetFamilyName(_propertyClassName, "Property", out familyName);
-            string propertyFileName = familyName + "PP_";
-            return string.Join("\n", new[]
-            {
-                "using JackyUtility;",
-                "using UnityEngine;",
-                "",
-                $"[CreateAssetMenu(fileName = \"{propertyFileName}\", menuName = \"AllProperties/{_propertyClassName}\")]",
-                $"public class {_propertyClassName} : EnumStringKeyedProperty<{_enumName}>",
-                "{",
-                "}",
-            });
-        }
-
-        private string BuildDatabaseSource()
-        {
-            string familyName;
-            TryGetFamilyName(_databaseClassName, "Database", out familyName);
-            string databaseFileName = familyName + "DB_";
-            return string.Join("\n", new[]
-            {
-                "using JackyUtility;",
-                "using UnityEngine;",
-                "",
-                $"[CreateAssetMenu(fileName = \"{databaseFileName}\", menuName = \"AllPropertyDatabases/{_databaseClassName}\")]",
-                $"public class {_databaseClassName} : EnumStringKeyedDatabase<{_propertyClassName}, {_enumName}>",
-                "{",
-                "#if UNITY_EDITOR",
-                "    [ContextMenu(\"Collect Entries From Folder\")]",
-                "    private void CollectEntriesFromFolder()",
-                "    {",
-                "        base.EditorCollectFromFolder();",
-                "    }",
-                "#endif",
-                "}",
-            });
-        }
-
-        private void GenerateFiles()
-        {
-            string folder = _outputFolder.TrimEnd('/');
-            string enumPath = folder + "/" + _enumName + ".cs";
-            string propertyPath = folder + "/" + _propertyClassName + ".cs";
-            string databasePath = folder + "/" + _databaseClassName + ".cs";
-            string[] paths = { enumPath, propertyPath, databasePath };
-
-            string existing = string.Join("\n", Array.FindAll(paths, File.Exists));
-            if (!string.IsNullOrEmpty(existing))
-            {
-                bool overwrite = EditorUtility.DisplayDialog(
-                    "File Already Exists",
-                    $"The following file(s) already exist:\n\n{existing}\n\nOverwrite?",
-                    "Overwrite", "Cancel");
-                if (!overwrite) return;
-            }
-
-            if (!Directory.Exists(folder))
-                Directory.CreateDirectory(folder);
-
-            File.WriteAllText(enumPath, BuildEnumSource());
-            File.WriteAllText(propertyPath, BuildPropertySource());
-            File.WriteAllText(databasePath, BuildDatabaseSource());
+            if (HasPending) throw new InvalidOperationException("Finish or cancel the pending generation first.");
+            if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling)
+                throw new InvalidOperationException("Generate in Edit Mode after compilation finishes.");
+            if (!Regex.IsMatch(family ?? "", @"^[A-Za-z_][A-Za-z0-9_]*$")) throw new ArgumentException("Use a valid C# family name.");
+            if (string.IsNullOrWhiteSpace(key)) throw new ArgumentException("Default StringKey is required.");
+            scripts = PropertyDatabasePaths.AssetsOutput(scripts); assets = PropertyDatabasePaths.AssetsOutput(assets);
+            var job = new Job { family = family, propertyScript = scripts + "/" + family + "Property.cs",
+                databaseScript = scripts + "/" + family + "Database.cs", propertyAsset = assets + "/SO_" + family + "_Default.asset",
+                databaseAsset = assets + "/" + family + "Database.asset", key = key.Trim() };
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+                if (assembly.GetType(family + "Property") != null || assembly.GetType(family + "Database") != null)
+                    throw new ArgumentException("A generated type already exists. Choose another family name.");
+            foreach (string path in new[] { job.propertyScript, job.databaseScript, job.propertyAsset, job.databaseAsset })
+                if (File.Exists(path) || File.Exists(path + ".meta") || Directory.Exists(path))
+                    throw new IOException("Output already exists; nothing was overwritten: " + path);
+            Directory.CreateDirectory(scripts); Directory.CreateDirectory(assets);
+            File.WriteAllText(job.propertyScript, "using UnityEngine;\nusing JackyUtility;\n[CreateAssetMenu(menuName = \"AllProperties/" + family + "Property\")]\npublic class " + family + "Property : PropertyEntry\n{\n}\n");
+            File.WriteAllText(job.databaseScript, "using UnityEngine;\nusing JackyUtility;\n[CreateAssetMenu(menuName = \"AllPropertyDatabases/" + family + "Database\")]\npublic class " + family + "Database : PropertyDatabase<" + family + "Property>\n{\n}\n");
+            Store(job); // SessionState survives the domain reload caused by the new scripts.
             AssetDatabase.Refresh();
-
-            Debug.Log($"[DatabaseGenerator] Created:\n  {enumPath}\n  {propertyPath}\n  {databasePath}");
-            EditorUtility.DisplayDialog(
-                "Done",
-                $"Generated:\n  {enumPath}\n  {propertyPath}\n  {databasePath}\n\nWaiting for Unity to compile...",
-                "OK");
+            CompilationPipeline.RequestScriptCompilation();
+            QueueCompletion();
         }
 
-        private static void DrawSeparator()
+        public static void Cancel() => SessionState.EraseString(PendingKey);
+
+        public static void CompletePending()
         {
-            EditorGUILayout.Space(4);
-            Rect rect = EditorGUILayout.GetControlRect(false, 1f);
-            EditorGUI.DrawRect(rect, new Color(0.5f, 0.5f, 0.5f, 1f));
-            EditorGUILayout.Space(4);
+            if (!HasPending || EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlayingOrWillChangePlaymode) return;
+            var job = Read();
+            try
+            {
+                if (EditorUtility.scriptCompilationFailed) { job.status = "Compilation failed. Fix Console errors, then retry; no further assets were created."; Store(job); return; }
+                var propertyType = AssetDatabase.LoadAssetAtPath<MonoScript>(job.propertyScript)?.GetClass();
+                var databaseType = AssetDatabase.LoadAssetAtPath<MonoScript>(job.databaseScript)?.GetClass();
+                if (propertyType == null || databaseType == null)
+                { job.status = "Waiting for generated script types. Check Console if compilation has failed."; Store(job); return; }
+                if (!typeof(PropertyEntry).IsAssignableFrom(propertyType) || propertyType.IsAbstract ||
+                    !typeof(DatabaseBase).IsAssignableFrom(databaseType) ||
+                    !typeof(PropertyDatabase<>).MakeGenericType(propertyType).IsAssignableFrom(databaseType) || databaseType.IsAbstract)
+                    throw new InvalidOperationException("Generated script types do not match the requested Property/Database pair.");
+                var database = LoadOwned(job.databaseAsset, job.databaseGuid);
+                if (database == null)
+                {
+                    database = ScriptableObject.CreateInstance(databaseType);
+                    AssetDatabase.CreateAsset(database, job.databaseAsset);
+                    job.databaseGuid = AssetDatabase.AssetPathToGUID(job.databaseAsset); Store(job);
+                }
+                if (database.GetType() != databaseType) throw new InvalidOperationException("Database type changed during generation.");
+                var property = LoadOwned(job.propertyAsset, job.propertyGuid) as PropertyEntry;
+                if (property == null)
+                {
+                    property = PropertyIdentityEditorService.Create(propertyType, job.propertyAsset, job.key, database);
+                    job.propertyGuid = AssetDatabase.AssetPathToGUID(job.propertyAsset); Store(job);
+                }
+                if (property.GetType() != propertyType) throw new InvalidOperationException("Property type changed during generation.");
+                if (!PropertyDatabaseEntryEditorService.Contains(database, property) &&
+                    !PropertyDatabaseEntryEditorService.TryAdd(database, property, out string error)) throw new InvalidOperationException(error);
+                AssetDatabase.SaveAssetIfDirty(database);
+                Cancel();
+                Selection.activeObject = database;
+                PropertySOManagerWindow.SelectGeneratedDatabase(database);
+            }
+            catch (Exception error)
+            {
+                job.status = "Generation paused: " + error.Message; Store(job);
+                Debug.LogWarning("[Database Generator] " + job.status);
+            }
+        }
+
+        private static ScriptableObject LoadOwned(string path, string guid)
+        {
+            if (string.IsNullOrEmpty(guid))
+            {
+                if (File.Exists(path) || File.Exists(path + ".meta")) throw new IOException("Output was created by something else: " + path);
+                return null;
+            }
+            if (AssetDatabase.AssetPathToGUID(path) != guid) throw new IOException("Generated asset moved or was replaced: " + path);
+            return AssetDatabase.LoadAssetAtPath<ScriptableObject>(path) ?? throw new IOException("Cannot load generated asset: " + path);
         }
     }
 }

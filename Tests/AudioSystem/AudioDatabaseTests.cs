@@ -8,63 +8,56 @@ namespace Abyss.Audio.Tests
 {
     public sealed class AudioDatabaseTests
     {
-        private readonly List<Object> created = new List<Object>();
-        private T Asset<T>() where T : ScriptableObject
-        { var value = ScriptableObject.CreateInstance<T>(); created.Add(value); return value; }
-        private static void Set(object target, string name, object value)
+        private readonly List<Object> created=new();
+        private T Asset<T>()where T:ScriptableObject {var item=ScriptableObject.CreateInstance<T>();created.Add(item);return item;}
+        private static void Set(object target,string name,object value)
         {
-            for (var type = target.GetType(); type != null; type = type.BaseType)
-            {
-                var field = type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
-                if (field == null) continue;
-                field.SetValue(target, value); return;
-            }
+            for(var type=target.GetType();type!=null;type=type.BaseType)
+            {var field=type.GetField(name,BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.DeclaredOnly);if(field!=null){field.SetValue(target,value);return;}}
             throw new System.MissingFieldException(name);
         }
-        [TearDown]
-        public void Cleanup() { foreach (var item in created) Object.DestroyImmediate(item); created.Clear(); }
-
-        [Test]
-        public void MusicCueIsDirectKeyedPropertyAndDatabaseReturnsTheSameCue()
+        [TearDown] public void Cleanup(){foreach(var item in created)Object.DestroyImmediate(item);created.Clear();}
+        [Test] public void MusicAndSfxDatabasesReturnOriginalCueByFixedId()
         {
-            var cue = Asset<MusicCue>(); Set(cue, "enumKey", Key_Music.Exploration); Set(cue, "stringKey", "bgm.test");
-            var db = Asset<MusicDatabase>(); Set(db, "entries", new List<MusicCue> { cue }); db.InitializeDictionaries();
-            Assert.IsInstanceOf<EnumStringKeyedProperty<Key_Music>>(cue);
-            Assert.AreSame(cue, db.GetByEnum(Key_Music.Exploration)); Assert.AreSame(cue, db.GetByString("bgm.test"));
-            Assert.IsTrue(db.ValidateKeys(false));
+            var music=Asset<MusicCue>();Set(music,"fixedId","music-id");Set(music,"stringKey","music.label");
+            var db=Asset<MusicDatabase>();Set(db,"entries",new List<MusicCue>{music});
+            Assert.IsInstanceOf<PropertyEntry>(music);Assert.AreSame(music,db.GetById("music-id"));Assert.IsTrue(db.ValidateKeys(false));
+            var sound=Asset<SfxCue>();Set(sound,"fixedId","sound-id");Set(sound,"stringKey","sound.label");
+            var sounds=Asset<SfxDatabase>();Set(sounds,"entries",new List<SfxCue>{sound});Assert.AreSame(sound,sounds.GetById("sound-id"));
         }
-        [Test]
-        public void SfxCueIsDirectKeyedPropertyAndDatabaseReturnsTheSameCue()
+        [Test] public void RenamingDesignerKeyDoesNotBreakExistingLookup()
         {
-            var cue = Asset<SfxCue>(); Set(cue, "enumKey", Key_Sfx.Click); Set(cue, "stringKey", "sfx.test");
-            var db = Asset<SfxDatabase>(); Set(db, "entries", new List<SfxCue> { cue }); db.InitializeDictionaries();
-            Assert.IsInstanceOf<EnumStringKeyedProperty<Key_Sfx>>(cue);
-            Assert.AreSame(cue, db.GetByEnum(Key_Sfx.Click)); Assert.AreSame(cue, db.GetByString("sfx.test"));
-            Assert.IsTrue(db.ValidateKeys(false));
+            var cue=Asset<MusicCue>();Set(cue,"fixedId","stable-id");Set(cue,"stringKey","before");
+            var db=Asset<MusicDatabase>();Set(db,"entries",new List<MusicCue>{cue});Assert.AreSame(cue,db.GetById("stable-id"));
+            Set(cue,"stringKey","after");Assert.AreSame(cue,db.GetById("stable-id"));Assert.IsNull(db.GetById("after"));
         }
-        [Test]
-        public void DuplicateEnumOrStringKeysAreRejectedByValidation()
+        [Test] public void DuplicateFixedIdsFailClosedInsteadOfSelectingFirstAsset()
         {
-            var first = Asset<MusicCue>(); var second = Asset<MusicCue>();
-            Set(first, "enumKey", Key_Music.Exploration); Set(first, "stringKey", "music.first");
-            Set(second, "enumKey", Key_Music.Exploration); Set(second, "stringKey", "music.second");
-            var db = Asset<MusicDatabase>(); Set(db, "entries", new List<MusicCue> { first, second });
-            Assert.IsFalse(db.ValidateKeys(false));
-            Set(second, "enumKey", Key_Music.ReadingPreview); Set(second, "stringKey", "music.first");
-            Assert.IsFalse(db.ValidateKeys(false));
+            var a=Asset<MusicCue>();var b=Asset<MusicCue>();Set(a,"fixedId","duplicate");Set(b,"fixedId","duplicate");Set(a,"stringKey","a");Set(b,"stringKey","b");
+            var db=Asset<MusicDatabase>();Set(db,"entries",new List<MusicCue>{a,b});
+            Assert.IsFalse(db.ValidateKeys(false));Assert.IsNull(db.GetById("duplicate"));
         }
-        [Test]
-        public void MissingKeyDoesNotResolveAndEmptyKeysAreFlagged()
+        [Test] public void DuplicateNamesAreInvalidButCannotRedirectFixedIdentity()
         {
-            var cue = Asset<SfxCue>(); var db = Asset<SfxDatabase>(); Set(db, "entries", new List<SfxCue> { cue });
-            Assert.IsFalse(db.ValidateKeys(false));
-            Assert.IsNull(db.GetByString("")); Assert.IsNull(db.GetByString("unknown"));
+            var a=Asset<SfxCue>();var b=Asset<SfxCue>();Set(a,"fixedId","a");Set(b,"fixedId","b");Set(a,"stringKey","same");Set(b,"stringKey","SAME");
+            var db=Asset<SfxDatabase>();Set(db,"entries",new List<SfxCue>{a,b});Assert.IsFalse(db.ValidateKeys(false));Assert.AreSame(b,db.GetById("b"));
         }
-        [Test]
-        public void KeyNumericValuesRemainCompatibleWithExistingAssets()
+        [Test] public void MissingIdsStayMissingOnRead()
         {
-            Assert.AreEqual(1, (int)Key_Music.Exploration); Assert.AreEqual(2, (int)Key_Music.ReadingPreview);
-            Assert.AreEqual(1, (int)Key_Sfx.Click); Assert.AreEqual(9, (int)Key_Sfx.MemoryEnter); Assert.AreEqual(10, (int)Key_Sfx.MemoryExit);
+            var cue=Asset<SfxCue>();var db=Asset<SfxDatabase>();Set(db,"entries",new List<SfxCue>{cue});
+            Assert.IsNull(db.GetById(""));Assert.IsNull(db.GetById("unknown"));Assert.IsTrue(string.IsNullOrEmpty(cue.FixedId));Assert.IsFalse(db.ValidateKeys(false));
+        }
+        [Test] public void ExistingHumanReadableIdsRemainValidFixedIds()
+        {
+            var cue=Asset<MusicCue>();Set(cue,"fixedId","memory.love.legacy");Set(cue,"stringKey","new.designer.name");
+            var db=Asset<MusicDatabase>();Set(db,"entries",new List<MusicCue>{cue});Assert.AreSame(cue,db.GetById("memory.love.legacy"));
+        }
+        [Test] public void ContainersAcceptStableStringIdentityAndPreserveCounts()
+        {
+            var container=new Container<string>(3,_=>2);
+            Assert.IsTrue(container.TryAddItem("fixed-id",3,out _));Assert.AreEqual(3,container.GetItemCountById("fixed-id"));
+            Assert.AreEqual("fixed-id",container.GetItemInfoByIndex(0).ItemId);
+            Assert.IsTrue(container.TryRemoveItem("fixed-id",2,out _));Assert.AreEqual(1,container.GetItemCountById("fixed-id"));
         }
     }
 }

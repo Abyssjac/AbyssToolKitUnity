@@ -10,10 +10,10 @@ namespace JackyUIEssential
     /// <summary>
     /// Database of complete UI style pairings. Its main asset must be
     /// registered once with PropertyDatabaseManager so editor Property links
-    /// and style tools can resolve their selected Key_UIStylePP values.
+    /// and style tools can resolve their selected fixed style IDs.
     /// </summary>
     [CreateAssetMenu(fileName = "UIStyleDB_", menuName = "AllPropertyDatabases/UIStyleDatabase")]
-    public class UIStyleDatabase : EnumStringKeyedDatabase<UIStyleProperty, Key_UIStylePP>
+    public class UIStyleDatabase : PropertyDatabase<UIStyleProperty>
     {
 #if UNITY_EDITOR
         [ContextMenu("Collect Entries From Folder")]

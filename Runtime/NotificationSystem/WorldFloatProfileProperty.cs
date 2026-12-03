@@ -22,7 +22,7 @@ public enum WorldFloatBillboardMode
 [CreateAssetMenu(
     fileName = "WorldFloatProfilePP_",
     menuName = "AllProperties/WorldFloatProfileProperty")]
-public class WorldFloatProfileProperty : EnumStringKeyedProperty<Key_WorldFloatProfilePP>
+public class WorldFloatProfileProperty : PropertyEntry
 {
     [Header("View")]
     [SerializeField] private WorldFloatView worldFloatPrefab;

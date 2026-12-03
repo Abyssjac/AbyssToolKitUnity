@@ -1,0 +1,7 @@
+{
+  "name": "Abyss.PropertyDatabase.Editor.Tests",
+  "references": ["Abyss.General.Runtime", "Abyss.General.Editor"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "autoReferenced": false
+}

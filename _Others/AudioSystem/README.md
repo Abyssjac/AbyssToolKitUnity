@@ -1,10 +1,10 @@
 # AbyssToolKit AudioSystem
 
-AudioSystem is a module of `com.abyss.packages`. Runtime code compiles in Abyss.General.Runtime; editor tools compile in Abyss.General.Editor. The namespace remains Abyss.Audio. It uses the toolkit's existing EnumStringKeyedProperty and EnumStringKeyedDatabase.
+AudioSystem is a module of `com.abyss.packages`. Runtime code compiles in Abyss.General.Runtime; editor tools compile in Abyss.General.Editor. The namespace remains Abyss.Audio. It uses the toolkit's PropertyEntry and PropertyDatabase<TEntry>.
 
 ## Layout and use
 
-- `Runtime/AudioSystem`: manager, Cues, handles, buses, databases and stable Key enums.
+- `Runtime/AudioSystem`: manager, Cues, handles, buses, databases with fixed identities.
 - `Editor/AudioSystem`: audition Inspector and AudioAssetUtility.
 - `_Others/AudioSystem`: reusable manager Prefab, default Mixer and config.
 - `Tests/AudioSystem`: playback and data regression tests (Abyss.Audio.Tests).
@@ -15,15 +15,15 @@ For tests, add com.abyss.packages to the project's manifest testables array and 
 
 ## Direct keyed Cue databases
 
-MusicCue inherits EnumStringKeyedProperty<Key_Music>; SfxCue inherits EnumStringKeyedProperty<Key_Sfx>. A Cue owns both its keys and its playback defaults. MusicDatabase/SfxDatabase contain these Cues directly. Register project database SOs in PropertyDatabaseManager. There is no extra Property wrapper SO.
+MusicCue and SfxCue inherit PropertyEntry. A Cue owns an immutable FixedId, editable StringKey, and its playback defaults. MusicDatabase/SfxDatabase contain these Cues directly. Register project database SOs in PropertyDatabaseManager. There is no extra Property wrapper SO.
 
 ```csharp
 var db = PropertyDatabaseManager.Instance.GetDatabase<MusicDatabase>();
-MusicCue music = db.GetByString("bgm.exploration");
+MusicCue music = db.GetById(configuredMusicId) // string selected using [PropertyDatabaseLink(typeof(MusicDatabase))];
 if (music != null) audio.PlayMusic(music);
 ```
 
-Keep existing enum numeric values and string IDs stable. Append new enum values through the toolkit's usual Key management workflow. The generic assets contain no TheMe music, SFX or library bindings. Game-specific SO instances and event bridges stay in the game project.
+FixedId is the only runtime identity. Changing StringKey does not change references. Create data in Property SO Manager; new entries receive System.Guid IDs without modifying source code. Existing project record IDs may be retained as fixed identities. No key enums are shipped. The generic assets contain no TheMe music, SFX or library bindings. Game-specific SO instances and event bridges stay in the game project.
 
 ## Authored assets versus runtime state
 

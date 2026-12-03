@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Abyss.Audio
 {
     [CreateAssetMenu(menuName = "AllProperties/MusicCue", fileName = "Music_")]
-    public sealed class MusicCue : EnumStringKeyedProperty<Key_Music>
+    public sealed class MusicCue : PropertyEntry
     {
         [SerializeField] private AudioClip clip;
         [SerializeField, Range(0, 1)] private float volume = 0.65f;

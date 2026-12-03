@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 405f78bde98a44c429b627e448679f7c, type: 3}
   m_Name: UIStylePP_Cyberpunk_1
   m_EditorClassIdentifier: Assembly-CSharp::JackyUIEssential.UIStyleProperty
-  enumKey: 3
-  stringKey: 
+  fixedId: "f4d39d997b5b498183ef5d66b7d141b5"
+  sourceAssetGuid: e5dd4888bb9f2d94f942f12510432935
+  stringKey: ui.style.cyberpunk.1
   _componentLibrary: {fileID: 11400000, guid: c85e9e7d57dd63642b1c3a848c2f01be, type: 2}
   _visualStyleLibrary: {fileID: 11400000, guid: 7b69f40ab891a3748b6cf11c5689f757, type: 2}
