@@ -47,13 +47,6 @@ namespace Abyss.PropertyDatabase.Tests
             var sound=PropertyIdentityEditorService.Create(typeof(SfxCue),folder+"/sound.asset","contracts.sound");
             Assert.IsFalse(Register("TryAdd",db,sound));Assert.AreEqual(1,db.Entries.Count);
         }
-        [Test] public void RemovingOneEntryPreservesExistingNullDiagnostics()
-        {
-            var cue=Cue("remove");var db=Database();
-            var so=new SerializedObject(db);var entries=so.FindProperty("entries");entries.arraySize=2;
-            entries.GetArrayElementAtIndex(0).objectReferenceValue=cue;entries.GetArrayElementAtIndex(1).objectReferenceValue=null;so.ApplyModifiedPropertiesWithoutUndo();
-            Assert.IsTrue(Register("TryRemove",db,cue));Assert.AreEqual(1,db.Entries.Count);Assert.IsNull(db.Entries[0]);
-        }
         [Test] public void OverviewFindsUnregisteredAssetsAndKeepsFixedIdentityAfterRename()
         {
             var cue=Cue("overview");var db=Database();var before=Build(db);

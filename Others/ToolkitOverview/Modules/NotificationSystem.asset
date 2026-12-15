@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea1f0ebf0f834373b6de1f9e4f883f44, type: 3}
+  m_Name: NotificationSystem
+  m_EditorClassIdentifier: Abyss.General.Editor::Abyss.Toolkit.Editor.ToolkitModuleProperty
+  fixedId: 12ad993de4454464b9d738e20e07e0f2
+  stringKey: NotificationSystem
+  sourceAssetGuid: 89669433fb2ee254fa2573df0050fedf
+  catalog: {fileID: 11400000, guid: 26525ed4890bcc043a702d57135fff07, type: 2}
+  category: Presentation
+  description: "\u663E\u793A\u901A\u77E5\u961F\u5217\u3001\u7269\u54C1\u63D0\u793A\u548C\u4E16\u754C\u5750\u6807\u6D6E\u5B57\u3002"
+  usage: "\u653E\u7F6E\u901A\u77E5 Prefab\uFF0C\u914D\u7F6E\u6D6E\u5B57 Profile \u548C\u5BF9\u5E94\u89C6\u56FE\u3002\u7531\u4E1A\u52A1\u903B\u8F91\u63D0\u4EA4\u901A\u77E5\u8BF7\u6C42\u3002"
+  documentation: {fileID: 4900000, guid: 5e90c7341b834f27af64a7157a5689e4, type: 3}
+  dependencies:
+  - 059e7ca3ec47466f9709b2f9d3a274ba
+  optionalDependencies:
+  - 0b77cfe00fa9476cb1498b767ddde710
+  menuPaths:
+  - AbyssTools/Debug/Notification Manager
+  folders:
+  - {fileID: 102900000, guid: c781d03f2decbdf4994fe7ecf59fb920, type: 3}
+  - {fileID: 102900000, guid: aa136e2a41715ac4eabb12f4f6468bfa, type: 3}
+  - {fileID: 102900000, guid: 730e8ea82a3c4db438603918a3d0446b, type: 3}
+  mainAssets:
+  - {fileID: 1991070683433034922, guid: 4d82e777ccc705349b4cba0f19748095, type: 3}

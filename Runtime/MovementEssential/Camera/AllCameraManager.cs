@@ -27,35 +27,6 @@ public class AllCameraManager : MonoBehaviour
         }
     }
 
-    private void RegisterDebugCommands()
-    {
-        if (DebugConsoleManager.Instance == null) return;
-
-        // Usage: cam <mode>   e.g. "cam FollowTarget"
-        DebugConsoleManager.Instance.RegisterCommand(new DebugCommand(
-            "cam",
-            "Switch camera mode. Usage: cam <CameraMode>. Requests are blocked while a camera override is active.",
-            args =>
-            {
-                if (args.Length == 0)
-                {
-                    Debug.LogWarning("cam command requires a mode argument. Current mode: " + currentCameraMode);
-                    return;
-                }
-
-                if (Enum.TryParse(args[0], true, out CameraMode mode))
-                {
-                    if (SwitchCameraMode(mode))
-                        Debug.Log($"Camera switched to {mode}");
-                }
-                else
-                {
-                    Debug.LogWarning($"Unknown CameraMode: {args[0]}. Available: {string.Join(", ", Enum.GetNames(typeof(CameraMode)))}");
-                }
-            }
-        ));
-    }
-
     private void OnDestroy()
     {
         if (Instance == this) Instance = null;
@@ -65,14 +36,13 @@ public class AllCameraManager : MonoBehaviour
     {
         if (Instance != null && Instance != this)
         {
-            Destroy(gameObject);
+            Destroy(MyGameSystem.Owns(this) ? (UnityEngine.Object)this : gameObject);
             return;
         }
         Instance = this;
 
         if (defaultCameraMode == CameraMode.Empty) { Debug.LogError("Remember To Set the DefaultCameraMode, Current is Empty"); }
 
-        RegisterDebugCommands();
     }
 
     public void RegisterCamera(CameraBase tarCameraBase)

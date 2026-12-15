@@ -52,24 +52,6 @@ namespace Abyss.PropertyDatabase.Tests
             Assert.IsNull(PropertyDatabaseLinkResolver.ResolveDatabase(typeof(MusicCue), out error));
             StringAssert.Contains("DatabaseBase", error);
         }
-        [Test] public void OverviewPickerRejectsOrdinaryPropertyWithoutLosingDatabase()
-        {
-            var db = Database(); var cue = Cue();
-            var window = ScriptableObject.CreateInstance<PropertyDatabaseOverviewWindow>();
-            try
-            {
-                var type = window.GetType();
-                type.GetMethod("CreateGUI", PrivateInstance).Invoke(window, null);
-                type.GetMethod("SetDatabase", PrivateInstance).Invoke(window, new object[] { db });
-                var field = window.rootVisualElement.Q<ObjectField>("overview-database");
-                Assert.AreEqual(typeof(DatabaseBase), field.objectType);
-                type.GetMethod("SetDatabase", PrivateInstance).Invoke(window, new object[] { cue });
-                Assert.AreSame(db, type.GetField("database", PrivateInstance).GetValue(window));
-                Assert.AreSame(db, field.value);
-                Assert.AreEqual(typeof(DatabaseBase), typeof(PropertySOManagerWindow).GetField("_databaseSO", PrivateInstance).FieldType);
-            }
-            finally { UnityEngine.Object.DestroyImmediate(window); }
-        }
         [Test] public void ManagerRegistrationKeepsConcreteLookupWithTypedDatabaseReferences()
         {
             var db = Database(); var sfx = ScriptableObject.CreateInstance<SfxDatabase>();

@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea1f0ebf0f834373b6de1f9e4f883f44, type: 3}
+  m_Name: DebugTerminal
+  m_EditorClassIdentifier: Abyss.General.Editor::Abyss.Toolkit.Editor.ToolkitModuleProperty
+  fixedId: 21a0a27b1f474fea89be06c3d7be9cc4
+  stringKey: DebugTerminal
+  sourceAssetGuid: 75c75fc93ce92f846abb2e2c9367b9a6
+  catalog: {fileID: 11400000, guid: 26525ed4890bcc043a702d57135fff07, type: 2}
+  category: Development
+  description: "\u8FD0\u884C\u65F6\u547D\u4EE4\u884C\u3001\u8865\u5168\u3001\u65E5\u5FD7\u641C\u7D22\u548C\u590D\u5236\u3002"
+  usage: "\u62D6\u5165 Terminal.prefab\uFF0C\u7528\u53CD\u5F15\u53F7\u5F00\u5173\u3002Variant \u53EF\u5173\u95ED scene \u6216 cam\u3002Player \u9700\u542F\u7528 ABYSS_TERMINAL_PLAYER\u3002"
+  documentation: {fileID: 4900000, guid: 7c033b7727b64925b0136db9826a69b7, type: 3}
+  dependencies: []
+  optionalDependencies:
+  - b0e3ddb750d9422782034943fd24a2e9
+  - 6fed82ad39a747bda0b52a97a794ff57
+  menuPaths: []
+  folders:
+  - {fileID: 102900000, guid: a5ca7b17499d7c74bbc56daf72930dd8, type: 3}
+  - {fileID: 102900000, guid: 5a1861746e6ee86408552e3b0e14c113, type: 3}
+  mainAssets:
+  - {fileID: 6316530746728445591, guid: cdb642ae165f66349b2ed16a8b019bf2, type: 3}

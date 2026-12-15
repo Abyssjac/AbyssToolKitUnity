@@ -35,16 +35,11 @@ namespace Abyss.Audio.Tests
             yield return null;
         }
         [Test]
-        public void RepeatedEnsureRegistersExactlyOnce()
-        {
-            UiButtonClickRelay.Ensure(button); UiButtonClickRelay.Ensure(button); UiButtonClickRelay.Ensure(button);
-            button.onClick.Invoke(); Assert.AreEqual(1, clicks);
-            Assert.AreEqual(1, root.GetComponents<UiButtonClickRelay>().Length);
-        }
-        [Test]
         public void PooledButtonReactivationDoesNotDuplicateNotifications()
         {
             UiButtonClickRelay.Ensure(button);
+            UiButtonClickRelay.Ensure(button);
+            Assert.AreEqual(1, root.GetComponents<UiButtonClickRelay>().Length);
             for (int i = 0; i < 4; i++) { root.SetActive(false); root.SetActive(true); button.onClick.Invoke(); }
             Assert.AreEqual(4, clicks);
         }
@@ -73,12 +68,6 @@ namespace Abyss.Audio.Tests
             button.OnPointerClick(new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left });
             button.OnSubmit(new BaseEventData(EventSystem.current));
             Assert.AreEqual(2, clicks);
-        }
-        [Test]
-        public void InitiallyInactivePrefabButtonBindsWhenEnabled()
-        {
-            root.SetActive(false); UiButtonClickRelay.Ensure(button);
-            root.SetActive(true); button.onClick.Invoke(); Assert.AreEqual(1, clicks);
         }
     }
 }

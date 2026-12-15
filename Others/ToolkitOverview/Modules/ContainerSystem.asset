@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea1f0ebf0f834373b6de1f9e4f883f44, type: 3}
+  m_Name: ContainerSystem
+  m_EditorClassIdentifier: Abyss.General.Editor::Abyss.Toolkit.Editor.ToolkitModuleProperty
+  fixedId: 2d7f5f4eff43417aae55a72e057c2c61
+  stringKey: ContainerSystem
+  sourceAssetGuid: 3d284b6e3e55d6b4495690ffc3da9eb3
+  catalog: {fileID: 11400000, guid: 26525ed4890bcc043a702d57135fff07, type: 2}
+  category: Utility
+  description: "\u7BA1\u7406\u69FD\u4F4D\u3001\u5806\u53E0\u3001\u7B5B\u9009\u548C\u5BB9\u5668 UI\u3002"
+  usage: "\u5148\u5EFA\u7ACB\u5BB9\u5668\u6570\u636E\u6E90\uFF0C\u518D\u7ED1\u5B9A\u5217\u8868\u4E0E\u69FD\u4F4D\u89C6\u56FE\u3002\u6309\u9700\u901A\u8FC7 ContainerPropertyLookup \u89E3\u6790\u5B9A\u4E49\u3002"
+  documentation: {fileID: 4900000, guid: b74a71e38f704785831e8057be74fc8a, type: 3}
+  dependencies: []
+  optionalDependencies:
+  - 059e7ca3ec47466f9709b2f9d3a274ba
+  menuPaths: []
+  folders:
+  - {fileID: 102900000, guid: f450f8e5b3bf3f242b47098beb6d89cc, type: 3}
+  - {fileID: 102900000, guid: e6ee09ffba0ee1b408b7299ae8276af9, type: 3}
+  mainAssets:
+  - {fileID: 1170840611494135374, guid: f66b9ce2e6463744a91a8e609bbb4afc, type: 3}

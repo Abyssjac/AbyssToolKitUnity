@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea1f0ebf0f834373b6de1f9e4f883f44, type: 3}
+  m_Name: PropertyDatabase
+  m_EditorClassIdentifier: Abyss.General.Editor::Abyss.Toolkit.Editor.ToolkitModuleProperty
+  fixedId: 059e7ca3ec47466f9709b2f9d3a274ba
+  stringKey: PropertyDatabase
+  sourceAssetGuid: 155025b9564e84b40afa37f3cf6348fc
+  catalog: {fileID: 11400000, guid: 26525ed4890bcc043a702d57135fff07, type: 2}
+  category: Foundation
+  description: "\u7528\u7A33\u5B9A\u7684 FixedId \u5173\u8054\u5171\u4EAB\u5B9A\u4E49\u3002"
+  usage: "\u7528 Property SO Manager \u521B\u5EFA\u5B9A\u4E49\u548C\u6570\u636E\u5E93\u3002\u5C06\u6E38\u620F\u6240\u9700\u6570\u636E\u5E93\u6CE8\u518C\u5230 PropertyDatabaseManager\uFF0C\u8FD0\u884C\u65F6\u6309 FixedId \u67E5\u8BE2\u3002"
+  documentation: {fileID: 4900000, guid: c4eddad6f1952074d977ce2d5a695025, type: 3}
+  dependencies: []
+  optionalDependencies:
+  - 0b77cfe00fa9476cb1498b767ddde710
+  menuPaths:
+  - AbyssTools/PropertyDatabase/Property SO Manager
+  - AbyssTools/PropertyDatabase/Property Database Overview
+  folders:
+  - {fileID: 102900000, guid: bdcaa90a76628fe4dba04806b80710b0, type: 3}
+  - {fileID: 102900000, guid: a661aa8df09dbb046874a2c2d6add571, type: 3}
+  - {fileID: 102900000, guid: 13123667ca1215042b6427274a59eb25, type: 3}
+  mainAssets: []

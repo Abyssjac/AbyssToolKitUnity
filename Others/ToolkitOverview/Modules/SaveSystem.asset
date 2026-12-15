@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea1f0ebf0f834373b6de1f9e4f883f44, type: 3}
+  m_Name: SaveSystem
+  m_EditorClassIdentifier: Abyss.General.Editor::Abyss.Toolkit.Editor.ToolkitModuleProperty
+  fixedId: ff7e4a8c185a4facace728431507553d
+  stringKey: SaveSystem
+  sourceAssetGuid: 28257a7319a11c440b0ea8d18b82c49d
+  catalog: {fileID: 11400000, guid: 26525ed4890bcc043a702d57135fff07, type: 2}
+  category: Foundation
+  description: "\u6309\u9879\u76EE\u9700\u8981\u4FDD\u5B58\u548C\u52A0\u8F7D\u6E38\u620F\u6570\u636E\u3002"
+  usage: "\u9700\u8981\u6301\u4E45\u5316\u65F6\u914D\u7F6E GameSaveManager\uFF0C\u5E76\u8BA9\u53C2\u4E0E\u8005\u5B9E\u73B0 IGameSavable\u3002\u65E0\u5B58\u6863\u9879\u76EE\u53EF\u4EE5\u8DF3\u8FC7\u3002"
+  documentation: {fileID: 4900000, guid: cdc5b5d5f649498185ea50613805a529, type: 3}
+  dependencies: []
+  optionalDependencies:
+  - 0b77cfe00fa9476cb1498b767ddde710
+  menuPaths:
+  - AbyssTools/Debug/Game Save Manager
+  folders:
+  - {fileID: 102900000, guid: 85b5c623e557215408985ac1732f9cf4, type: 3}
+  - {fileID: 102900000, guid: d3d3088a348481742887ffe2a8e97781, type: 3}
+  mainAssets: []

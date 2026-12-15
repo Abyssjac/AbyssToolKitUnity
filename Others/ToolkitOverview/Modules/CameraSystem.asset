@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea1f0ebf0f834373b6de1f9e4f883f44, type: 3}
+  m_Name: CameraSystem
+  m_EditorClassIdentifier: Abyss.General.Editor::Abyss.Toolkit.Editor.ToolkitModuleProperty
+  fixedId: 6fed82ad39a747bda0b52a97a794ff57
+  stringKey: CameraSystem
+  sourceAssetGuid: 1576df4860c19074ea1d685621ad8a60
+  catalog: {fileID: 11400000, guid: 26525ed4890bcc043a702d57135fff07, type: 2}
+  category: MovementEssential
+  description: "\u76F8\u673A\u6CE8\u518C\u3001\u89C6\u89D2\u5207\u6362\u548C\u8F93\u5165\u9501\u3002"
+  usage: "\u914D\u7F6E AllCameraManager \u9ED8\u8BA4\u6A21\u5F0F\uFF0C\u653E\u7F6E\u76F8\u673A\u5E76\u7ED1\u5B9A\u76EE\u6807\u3002\u6309\u6240\u6709\u8005\u7533\u8BF7\u548C\u91CA\u653E\u8F93\u5165\u9501\u3002"
+  documentation: {fileID: 4900000, guid: 0e91da6985ec426e922d109ffe42d871, type: 3}
+  dependencies: []
+  optionalDependencies:
+  - 3bba54a2c13a4a64bfe3c8c4d00f1961
+  menuPaths:
+  - AbyssTools/Debug/All Camera Manager
+  folders:
+  - {fileID: 102900000, guid: c22dfa61691dd0e47ab5f0793fb05887, type: 3}
+  - {fileID: 102900000, guid: b845d7483f2940199a403bcb89821416, type: 3}
+  - {fileID: 102900000, guid: e32ccc3f56f384140ab9bd11c9f02995, type: 3}
+  mainAssets:
+  - {fileID: 798967608913096479, guid: a811c0b8bd8439a43950ff0b0c3ceb67, type: 3}

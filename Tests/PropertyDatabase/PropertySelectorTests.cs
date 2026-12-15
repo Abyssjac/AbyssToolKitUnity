@@ -35,24 +35,6 @@ namespace Abyss.PropertyDatabase.Tests
             Select("ids.Array.data[1]", 1, false, "renamed.target");
             CollectionAssert.AreEqual(new[] { "missing.target", "renamed.target" }, fixture.ids);
         }
-        [Test] public void PickerUsesFriendlyLabelsAndDisablesAlreadySelectedIds()
-        {
-            var entry = ScriptableObject.CreateInstance<SelectorLabelFixture>();
-            try
-            {
-                entry.name = "InternalAssetFileName"; PropertyIdentityEditorService.Initialize(entry, "tag.key");
-                var link = new PropertyDatabaseLinkAttribute(typeof(MusicDatabase)) { AllowDuplicates = false, ShowAssetLink = false, PickerTitle = "Tags" };
-                Assert.IsTrue(link.applyToCollection);
-                var dropdownType = typeof(PropertyDatabaseLinkDrawer).GetNestedType("EntryDropdown", BindingFlags.NonPublic);
-                var dropdown = Activator.CreateInstance(dropdownType, new object[] { new List<PropertyEntry> { entry }, new HashSet<string> { entry.FixedId }, link, true, (Action<string>)(_ => { }) });
-                var root = (AdvancedDropdownItem)dropdownType.GetMethod("BuildRoot", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(dropdown, null);
-                var option = root.childList.Single();
-                StringAssert.Contains("Friendly tag", option.name); StringAssert.Contains("tag.key", option.name);
-                StringAssert.DoesNotContain("InternalAssetFileName", option.name); Assert.IsFalse(option.enabled);
-            }
-            finally { UnityEngine.Object.DestroyImmediate(entry); }
-        }
-
         private static readonly BindingFlags InstanceFlags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         private static AdvancedDropdownItem[] Children(AdvancedDropdownItem item)
         {

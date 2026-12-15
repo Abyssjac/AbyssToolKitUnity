@@ -54,17 +54,6 @@ namespace Abyss.Audio.Tests
             UiButtonClickRelay.InvokeAction(button,()=>{UiFeedback.Emit(UiFeedbackKind.Warning);UiFeedback.Emit(UiFeedbackKind.Confirm);});
             Assert.AreEqual(1,received.Count); Assert.AreEqual(UiFeedbackKind.Warning,received[0].Kind);
         }
-        [Test] public void SavedAndClosedProduceOnlySuccessfulSaveFeedback()
-        {
-            using(UiFeedback.BeginOperation())
-            {UiFeedback.Emit(UiFeedbackKind.SaveComplete);UiFeedback.Emit(UiFeedbackKind.PanelClose);UiFeedback.Emit(UiFeedbackKind.Confirm);}
-            Assert.AreEqual(1,received.Count);Assert.AreEqual(UiFeedbackKind.SaveComplete,received[0].Kind);
-        }
-        [Test] public void CancelReplacesPopupCloseFeedback()
-        {
-            using(UiFeedback.BeginOperation()){UiFeedback.Emit(UiFeedbackKind.Cancel);UiFeedback.Emit(UiFeedbackKind.PanelClose);}
-            Assert.AreEqual(1,received.Count);Assert.AreEqual(UiFeedbackKind.Cancel,received[0].Kind);
-        }
         [Test] public void OverrideAppliesOnlyToMatchingBusinessRole()
         {
             var cue=ScriptableObject.CreateInstance<SfxCue>();

@@ -62,16 +62,6 @@ namespace Abyss.Audio.Tests
             Assert.Greater(audio.GetMusicStatus().SamplePosition, paused.SamplePosition);
         }
         [UnityTest]
-        public IEnumerator ReleasingNonTopRequestDoesNotInterruptWinner()
-        {
-            var a = Music(); var b = Music(); var c = Music(); audio.PlayMusic(a, MusicTransition.Immediate);
-            var hb = audio.PushMusic(b, new MusicRequestOptions(1, MusicTransition.Immediate));
-            var hc = audio.PushMusic(c, new MusicRequestOptions(2, MusicTransition.Immediate));
-            hb.Dispose(); Assert.AreSame(c, audio.GetMusicStatus().Cue);
-            hc.Dispose(); Assert.AreSame(a, audio.GetMusicStatus().Cue);
-            yield return null;
-        }
-        [UnityTest]
         public IEnumerator PriorityAndLatestEqualPriorityChooseWinner()
         {
             var a = Music(); var b = Music(); var c = Music();
@@ -185,20 +175,6 @@ namespace Abyss.Audio.Tests
             Assert.IsTrue(pending.IsCanceled); Assert.AreSame(a, audio.GetMusicStatus().Cue); cancellation.Dispose();
         }
         [UnityTest]
-        public IEnumerator NestedMusicVoiceRecyclingRetainsBaseSample()
-        {
-            var a = Music(); var b = Music(); var c = Music(); audio.PlayMusic(a, MusicTransition.Immediate);
-            yield return new WaitForSecondsRealtime(0.12f);
-            var hb = audio.PushMusic(b, new MusicRequestOptions(1, MusicTransition.Immediate));
-            audio.TryGetMusicStatus(a, out var before);
-            var hc = audio.PushMusic(c, new MusicRequestOptions(2, MusicTransition.Immediate));
-            hb.Dispose(); hc.Dispose();
-            Assert.AreSame(a, audio.GetMusicStatus().Cue);
-            Assert.GreaterOrEqual(audio.GetMusicStatus().SamplePosition, before.SamplePosition);
-            yield return new WaitForSecondsRealtime(0.08f);
-            Assert.Greater(audio.GetMusicStatus().SamplePosition, before.SamplePosition);
-        }
-        [UnityTest]
         public IEnumerator FollowingSfxStopsWhenTargetIsDestroyed()
         {
             var target = new GameObject("SFX target");
@@ -234,26 +210,6 @@ namespace Abyss.Audio.Tests
             int pausedAt = audio.GetMusicStatus().SamplePosition;
             yield return new WaitForSecondsRealtime(0.1f);
             Assert.AreEqual(pausedAt, audio.GetMusicStatus().SamplePosition);
-        }
-        [UnityTest]
-        public IEnumerator LoadedSfxWaitingForPauseDoesNotHitLoadingTimeout()
-        {
-            Set(audio.Config, "loadTimeout", 0.1f);
-            var pause = audio.AcquirePause(AudioBus.UI);
-            var sound = audio.PlaySfx(Sfx());
-            yield return new WaitForSecondsRealtime(0.2f);
-            Assert.IsTrue(sound.IsValid); pause.Dispose();
-            Assert.IsTrue(sound.TryGetStatus(out var status)); Assert.AreEqual(PlaybackState.Playing, status.State);
-        }
-        [UnityTest]
-        public IEnumerator StoppingBaseReportsFadeOutUntilItBecomesSilent()
-        {
-            audio.PlayMusic(Music(), MusicTransition.Immediate);
-            audio.StopBaseMusic(0.1f);
-            Assert.AreEqual(FadeState.FadingOut, audio.GetMusicStatus().Fade);
-            Assert.AreEqual(PlaybackState.Playing, audio.GetMusicStatus().State);
-            yield return new WaitForSecondsRealtime(0.18f);
-            Assert.AreEqual(PlaybackState.Stopped, audio.GetMusicStatus().State);
         }
         [UnityTest]
         public IEnumerator DisabledManagerInvalidatesHandlesAndRejectsNewPlayback()

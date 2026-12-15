@@ -57,12 +57,12 @@ public class NotificationManager : MonoBehaviour
     {
         if (Instance != null && Instance != this)
         {
-            Destroy(gameObject);
+            Destroy(MyGameSystem.Owns(this) ? (UnityEngine.Object)this : gameObject);
             return;
         }
 
         Instance = this;
-        DontDestroyOnLoad(gameObject);
+        if (!MyGameSystem.Owns(this)) DontDestroyOnLoad(gameObject);
     }
 
     private void Update()

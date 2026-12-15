@@ -1,0 +1,8 @@
+# Adding or extracting a module
+
+1. Confirm the scope is Toolkit development. Keep project data, scene bindings, progression, input policy and project command sets in the game. If a project adapter solves the request, use it.
+2. Work in the source repository. Never patch Library/PackageCache. Preserve public identity, serialized references, .meta GUIDs and FixedIds. Plan migration of hard-coded paths, inherited overrides and any assembly-qualified names.
+3. Put scripts in Runtime or Editor under the same module path. Reuse Abyss.General.Runtime and Abyss.General.Editor. Runtime must not reference consuming projects. Keep tests isolated. Place reusable prefab and data assets in Others. The independent visual collection is out of scope unless explicitly requested.
+4. Register Tools under AbyssTools. Create one logical ToolkitModuleProperty per user-facing capability. Use Manage Data on a local or embedded package. Assign a unique filename-safe StringKey, category, description, steps, actual folders, primary assets and menu paths. Link required and optional modules by FixedId. Reverse links are computed.
+5. Add paired Docs/Agents and Docs/Human pages with matching names. Link the Human TextAsset on the property. Include a real API example, lifecycle and troubleshooting. Update [Architecture](Architecture.md), [patterns](DevelopmentPatterns.md), [human index](../Human/GettingStarted.md) and root indexes for new capabilities. Avoid duplicate documents under Others.
+6. Validate links, resource paths, compilation and migration. Record breaking changes in README. Do not publish or change versions without user direction.

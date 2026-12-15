@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea1f0ebf0f834373b6de1f9e4f883f44, type: 3}
+  m_Name: SceneAuthoring
+  m_EditorClassIdentifier: Abyss.General.Editor::Abyss.Toolkit.Editor.ToolkitModuleProperty
+  fixedId: 6f514e9722434f15acf67c8ea15fb3bd
+  stringKey: SceneAuthoring
+  sourceAssetGuid: 5c8d778854228f542b51415a0f9908d7
+  catalog: {fileID: 11400000, guid: 26525ed4890bcc043a702d57135fff07, type: 2}
+  category: Utility
+  description: "\u573A\u666F\u9009\u62E9\u6839\u3001CornerPivot\u3001Transform \u7F16\u8F91\u7EA6\u675F\u3002"
+  usage: "\u4E3A\u6839\u5BF9\u8C61\u6302\u8F7D CornerPivot\uFF0C\u914D\u7F6E Content \u548C\u989D\u5916\u9009\u62E9\u6839\u3002\u7528 ITransformEditProvider \u58F0\u660E\u7F16\u8F91\u9650\u5236\u3002"
+  documentation: {fileID: 4900000, guid: 05fec2a6652343e3b0c2e8871e162ca7, type: 3}
+  dependencies: []
+  optionalDependencies: []
+  menuPaths:
+  - AbyssTools/SceneAuthoring/Selection Settings
+  folders:
+  - {fileID: 102900000, guid: ac0cee3672cf4b7097ed924ed0e73eb3, type: 3}
+  - {fileID: 102900000, guid: 27010f890d144567aa206cc2f6988310, type: 3}
+  mainAssets: []

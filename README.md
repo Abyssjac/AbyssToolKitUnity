@@ -1,88 +1,59 @@
 # AbyssToolKit
 
-用于 Unity 项目的可复用工具包，通过 Unity Package Manager（UPM）从 GitHub 安装。
+面向 Unity 的通用工具包。包名 `com.abyss.packages`，Package Manager 显示为 Abyss Package。当前源码版本为 1.2.0。
 
-## 安装 1.0.0
+- 初次接入请看[快速开始](Docs/Human/GettingStarted.md)和[架构与生命周期](Docs/Human/Architecture.md)。
+- AI 开发从 [AGENTS.md](AGENTS.md) 进入。新增功能先查[开发范式](Docs/Agents/DevelopmentPatterns.md)，其中有跨模块背包示例。
+- 在 Unity 中打开 **AbyssTools > Overview**，从模块详情打开手册，或在 **Documentation** 中检索中文内容和 API 名称。
 
-在 Unity 的 Package Manager 中选择 **+ → Install package from git URL**（旧版菜单为 Add package from git URL），填写：
+## 安装
+
+本地开发时在 Package Manager 选择 **Install package from disk**，选本仓库根目录的 `package.json`。通过 Git 安装时选择 **Install package from git URL**，把下方占位符替换为实际已发布的 tag 或 commit。仓库根目录直接包含包清单。
 
 ```text
-https://github.com/Abyssjac/AbyssToolKitUnity.git#1.0.0
+https://github.com/Abyssjac/AbyssToolKitUnity.git#<tag-or-commit>
 ```
 
-`package.json` 位于仓库根目录，不需要 `?path=`。包名为 `com.abyss.packages`，Package Manager 显示名为 Abyss Package。
+Git 需在 PATH 中可用，私有仓库需事先配置凭据。将项目的 `Packages/manifest.json` 和 `Packages/packages-lock.json` 一起提交。开发时修改源码仓库，避免编辑 `Library/PackageCache`。
 
-也可以在使用方工程的 `Packages/manifest.json` 的 `dependencies` 中添加这一项，保留其他依赖：
+清单声明 Unity 6000.3，当前验证环境为 Unity 6000.6.7f1。依赖包括 URP 17.6.0、Input System 1.20.1、uGUI 2.0.0 和内置 Audio 模块。其他版本组合需要单独验证。使用移动模块时启用 Input System。
 
-```json
-"com.abyss.packages": "https://github.com/Abyssjac/AbyssToolKitUnity.git#1.0.0"
-```
+## 项目接入
 
-电脑需安装 Git 并将其加入 PATH。私有仓库需提前配置 Git 凭据或 SSH 访问权限。Unity 自动更新的 `Packages/manifest.json` 与 `Packages/packages-lock.json` 应一起提交到使用方工程。
+1. 新项目在 **AbyssTools > GameSetup** 检查输出路径，执行 **Create Game Setup**，将生成的场景加入 Build Profile。已有项目先查找并复用项目的 GameSystemSingleton Variant。
+2. 在 **GameSetup > AI Integration** 选择要包含的开发流程、模块索引和服务引用，点击 **Preview**。核对后用 **Setup AI Integration** 或 **Update AI Integration** 写入项目根目录 `AGENTS.md`。这一步可以单独运行，已有项目无需重建场景。
+3. 项目规则放在自动维护的标记区之外。安装新版本、修改 Variant 或服务列表后，重新预览更新。包的规则和详细范式统一保存在包内。
 
-## 环境与依赖
+## 模块手册
 
-- 当前验证环境：Unity 6000.6.7f1、Universal Render Pipeline 17.6.0。
-- 清单声明的 Unity 版本为 6000.3；其他 Unity / URP 组合仍需独立验证，不能只依据此字段推定兼容。
-- 包依赖：`com.unity.inputsystem` 1.20.1、`com.unity.ugui` 2.0.0、`com.unity.render-pipelines.universal` 17.6.0。实际解析结果由使用方工程的依赖共同决定。
-- 使用移动模块时，按 Unity 提示启用 Input System；需要时重启编辑器。
-
-## 目录
-
-| 目录 | 内容 |
+| 模块 | 主要用途 |
 | --- | --- |
-| Runtime | 运行时代码，程序集 Abyss.General.Runtime |
-| Editor | 编辑器工具，程序集 Abyss.General.Editor，仅 Editor 平台 |
-| _Others | prefab、默认资源、MovementEssential 动画与模型等 |
-| _AbyssVisualToolKit | 视觉相关资源 |
+| [GameSystem](Docs/Human/GameSystem.md) | 项目启动和持久服务 |
+| [PropertyDatabase](Docs/Human/PropertyDatabase.md) | 共享定义与稳定引用 |
+| [DebugTerminal](Docs/Human/DebugTerminal.md) | 运行时命令、补全和日志 |
+| [SceneSystem](Docs/Human/SceneSystem.md) | 场景切换与面板栈 |
+| [SceneAuthoring](Docs/Human/SceneAuthoring.md) | 场景选择与 Transform 编辑约束 |
+| [PrefabPalette](Docs/Human/PrefabPalette.md) | 场景预制体放置 |
+| [ContainerSystem](Docs/Human/ContainerSystem.md) | 背包槽位与数据视图 |
+| [SaveSystem](Docs/Human/SaveSystem.md) | 可选的分区存档 |
+| [PlayerMovement](Docs/Human/PlayerMovement.md) | 玩家注册、移动与动作 |
+| [CameraSystem](Docs/Human/CameraSystem.md) | 相机模式与临时覆盖 |
+| [CharacterVisual](Docs/Human/CharacterVisual.md) | 导入模型、预览动画、微调外观 |
+| [Timeline](Docs/Human/Timeline.md) | 过场播放和相机恢复 |
+| [AudioSystem](Docs/Human/AudioSystem.md) | 音乐、音效和总线 |
+| [UISystem](Docs/Human/UISystem.md) | UI 样式、控件和交互反馈 |
+| [NotificationSystem](Docs/Human/NotificationSystem.md) | 侧边通知与世界浮字 |
+| [ToolkitOverview](Docs/Human/ToolkitOverview.md) | 模块目录、依赖图与手册 |
 
-MovementEssential 的脚本分别位于 `Runtime/MovementEssential` 与 `Editor/MovementEssential`，其他资源位于 `_Others/MovementEssential`。运行时程序集不应依赖使用方工程的 Assembly-CSharp。
+## 维护与升级
 
-## 新项目初始化
+Runtime 和 Editor 分别对应 Abyss.General.Runtime 和 Abyss.General.Editor。Others 保存 Prefab、数据及相关资源。Docs/Human 保存中文操作与 API，Docs/Agents 保存英文开发范式。_AbyssVisualToolKit 独立维护。Tests 下的程序集通过 Unity Test Framework 和使用方清单的 testables 启用。
 
-安装并完成编译后，可以打开 **AbyssTools → GameSetup → Create Game Setup**，生成项目自己的：
+开发新模块请查阅[模块维护流程](Docs/Agents/ModuleDevelopment.md)，同步维护 ToolkitModuleProperty、模块依赖、手册与验证。资源迁移要保留 .meta、GUID 与 FixedId，检查项目中的同源脚本、资源和 Prefab 覆盖。
 
-- `Assets/A_Systems/AInitGameObject Variant.prefab`
-- `Assets/A_Systems/AGameSystemSingleton Variant.prefab`
-- `Assets/Scenes/S_MainMenu.unity`
-- `Assets/Scenes/S_MainGame.unity`
+### 1.2.0 迁移说明
 
-初始化工具不会覆盖已有目标资源。构建前需手动把场景加入当前 Build Profile 的场景列表。只使用独立工具时，可以跳过整套项目初始化。
-
-移动模块的入口 prefab 位于 `Packages/com.abyss.packages/_Others/MovementEssential/Prefabs`，包括 `PlayerRootCC`、`PlayerRootRB`、FollowTarget 与 ThirdPerson 相机。角色、相机及游戏规则仍由使用方工程配置。
-
-## 开发与升级
-
-工具包开发工程可以继续使用本地源码仓库的 `file:` 引用；其他游戏项目建议使用固定 tag 的 Git URL。不要直接修改 `Library/PackageCache` 中的安装副本。
-
-发布下一个版本（例如 1.0.1）：
-
-1. 在源码仓库修改并验证代码，把 `package.json` 的 `version` 更新为 `1.0.1`。
-2. 提交代码，在该提交上创建 `1.0.1` tag，并把提交及 tag 推送到 GitHub。
-3. 在使用方 Package Manager 中重新通过 Git URL 安装 `https://github.com/Abyssjac/AbyssToolKitUnity.git#1.0.1`。
-4. 提交使用方工程更新的 manifest 与 lock 文件。
-
-已发布 tag 保持固定。使用 `#main` 也不会让所有工程自动跟随每次提交，Unity 会锁定解析到的 commit。
-
-## GUID 与项目资产
-
-脚本、prefab、材质等资源的 `.meta` 必须随源码提交，并保留其 GUID。移动目录时将资源与 `.meta` 一起移动。导入包前，先迁移使用方工程里旧版同源脚本和资源的引用，避免同时保留一份旧 Assets 副本和一份包副本。
-
-项目需要独立维护角色 prefab 时，可把包 prefab 的实例完全解包后保存为项目自己的普通 prefab；这会解除父 prefab 的继承关系，通用移动脚本仍通过包复用。
-
-## 参考
-
-- [仓库](https://github.com/Abyssjac/AbyssToolKitUnity)
-- [Unity Git 依赖](https://docs.unity3d.com/6000.0/Documentation/Manual/upm-git.html)
-- [GitHub Desktop 创建 tag](https://docs.github.com/en/desktop/managing-commits/managing-tags-in-github-desktop)
-
-## AudioSystem
-
-音频模块位于 Runtime/AudioSystem、Editor/AudioSystem 和 _Others/AudioSystem，复用已有 Runtime/Editor 程序集和 PropertyDatabase。MusicCue / SfxCue 直接携带稳定 FixedId 与可编辑 StringKey，由 MusicDatabase / SfxDatabase 直接管理。通用 AudioManager Prefab、Mixer 和 Config 随工具包提供，游戏素材、Cue 实例和事件桥接留在使用方工程。
-
-详细 API、暂停覆盖、音效池及 Mixer 路由见 [_Others/AudioSystem/README.md](_Others/AudioSystem/README.md)。播放与数据测试位于 Tests/AudioSystem；需要在使用方 manifest 的 testables 中添加 com.abyss.packages，并安装 Unity Test Framework。
-
-
-## Fixed-ID Property Databases
-
-PropertyEntry / PropertyDatabase<TEntry> replace project-specific key enums. Inspector selectors display editable StringKey labels and serialize stable FixedId strings. See [_Others/PropertyDatabase/README.md](_Others/PropertyDatabase/README.md) for creation, references, duplication rules and migration. This is a breaking API change for callers of the previous enum-keyed system.
+- 目录由 _Others 改为 Others。Utility 包含 GameSystem、ContainerSystem、PrefabPalette 和 SceneAuthoring。CharacterVisual 归入 MovementEssential，角色资源位于 Others/MovementEssential/Character。UITool 与 UITools 统一为 UISystem。PropertyDatabase、SceneSystem 和 SaveSystem 为一级模块。检查代码中的固定路径。
+- 从旧枚举键迁移时，改用 PropertyEntry、PropertyDatabase<T> 和稳定的 FixedId。检查数据库登记、选择器和旧数据引用。
+- 将 Abyss.Terminal.Runtime 程序集引用改为 Abyss.General.Runtime。命名空间仍为 Abyss.Terminal。清理旧 DebugConsole 和 IDebuggable，改用 Terminal.prefab 的项目 Variant。项目已有 scene 或 cam 命令时关闭对应的内置注册。Player 构建策略详见 [DebugTerminal](Docs/Human/DebugTerminal.md)。
+- 历史模块说明已集中到 Docs。更新使用方指向 Others 下旧 README 和 AGENTS.md 的链接。

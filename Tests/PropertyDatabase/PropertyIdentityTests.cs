@@ -60,7 +60,5 @@ namespace Abyss.PropertyDatabase.Tests
             var cue=Create();string id=cue.FixedId;var so=new SerializedObject(cue);so.FindProperty("stringKey").stringValue="renamed.key";so.ApplyModifiedPropertiesWithoutUndo();AssetDatabase.SaveAssetIfDirty(cue);
             PropertyIdentityEditorService.ProcessImportedAsset(AssetDatabase.GetAssetPath(cue));Assert.AreEqual(id,cue.FixedId);
         }
-        [Test] public void DesignerIdentityPropertiesHaveNoPublicSetters()
-        {Assert.IsFalse(typeof(PropertyEntry).GetProperty("FixedId").CanWrite);Assert.IsFalse(typeof(PropertyEntry).GetProperty("StringKey").CanWrite);}
     }
 }

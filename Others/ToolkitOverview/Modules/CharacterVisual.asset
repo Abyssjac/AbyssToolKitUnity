@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea1f0ebf0f834373b6de1f9e4f883f44, type: 3}
+  m_Name: CharacterVisual
+  m_EditorClassIdentifier: Abyss.General.Editor::Abyss.Toolkit.Editor.ToolkitModuleProperty
+  fixedId: 072e17b7f1fb4b71b04bee14773a96b5
+  stringKey: CharacterVisual
+  sourceAssetGuid: 937978d85886de44c825a478c73991f3
+  catalog: {fileID: 11400000, guid: 26525ed4890bcc043a702d57135fff07, type: 2}
+  category: MovementEssential
+  description: "\u89D2\u8272\u5916\u89C2\u5BFC\u5165\u3001\u52A8\u753B\u9884\u89C8\u548C\u78B0\u649E\u4F53\u5FAE\u8C03\u3002"
+  usage: "\u521B\u5EFA CharacterVisualDatabase\u3002Import Character \u5BFC\u5165\u6A21\u578B\uFF0CTune Character \u8C03\u6574\u5DF2\u6709 Profile\uFF0C\u9884\u89C8\u540E\u518D\u5E94\u7528\u5230\u76EE\u6807\u3002"
+  documentation: {fileID: 4900000, guid: 4f96b781c085474e9ac300c1bfedab95, type: 3}
+  dependencies:
+  - 059e7ca3ec47466f9709b2f9d3a274ba
+  optionalDependencies:
+  - 3bba54a2c13a4a64bfe3c8c4d00f1961
+  menuPaths:
+  - AbyssTools/CharacterVisual
+  folders:
+  - {fileID: 102900000, guid: 78401a21d8ae4ef4f8e3065f3cdac678, type: 3}
+  - {fileID: 102900000, guid: 6c44a6e21e6cd8349b0a869e16398052, type: 3}
+  - {fileID: 102900000, guid: fd12666bd8562324dbac38abec18928c, type: 3}
+  mainAssets:
+  - {fileID: 3602403073664776402, guid: e3a29ac010002804ea48acb25a623b8d, type: 3}

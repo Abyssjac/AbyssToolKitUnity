@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74fe141df5dc4b39937378d3cccd4a81, type: 3}
+  m_Name: ToolkitModuleDatabase
+  m_EditorClassIdentifier: Abyss.General.Editor::Abyss.Toolkit.Editor.ToolkitModuleDatabase
+  entries:
+  - {fileID: 11400000, guid: e0018e68266436d4eb9c3faf018582ad, type: 2}
+  - {fileID: 11400000, guid: 155025b9564e84b40afa37f3cf6348fc, type: 2}
+  - {fileID: 11400000, guid: 880861b14510986489c4b1897938448c, type: 2}
+  - {fileID: 11400000, guid: d0034cc4c8c6dca49927c4187f41056c, type: 2}
+  - {fileID: 11400000, guid: 89669433fb2ee254fa2573df0050fedf, type: 2}
+  - {fileID: 11400000, guid: 8f387051fff6b9b48816d6a0df78ba1b, type: 2}
+  - {fileID: 11400000, guid: 28257a7319a11c440b0ea8d18b82c49d, type: 2}
+  - {fileID: 11400000, guid: 75c75fc93ce92f846abb2e2c9367b9a6, type: 2}
+  - {fileID: 11400000, guid: 3d284b6e3e55d6b4495690ffc3da9eb3, type: 2}
+  - {fileID: 11400000, guid: 5c8d778854228f542b51415a0f9908d7, type: 2}
+  - {fileID: 11400000, guid: b1c93ea047a7a9e4baf08fd6a6598ba7, type: 2}
+  - {fileID: 11400000, guid: 264d24ac4c3d05e4faa2b21dc4d4e8aa, type: 2}
+  - {fileID: 11400000, guid: 1576df4860c19074ea1d685621ad8a60, type: 2}
+  - {fileID: 11400000, guid: 937978d85886de44c825a478c73991f3, type: 2}
+  - {fileID: 11400000, guid: 6d3edfb271302b044886a9e7945807d9, type: 2}
+  - {fileID: 11400000, guid: dc2b729fed10a294ab0ae112bc8badde, type: 2}
+  scanFolder: Packages/com.abyss.packages/Others/ToolkitOverview/Modules

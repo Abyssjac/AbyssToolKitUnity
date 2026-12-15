@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea1f0ebf0f834373b6de1f9e4f883f44, type: 3}
+  m_Name: GameSystem
+  m_EditorClassIdentifier: Abyss.General.Editor::Abyss.Toolkit.Editor.ToolkitModuleProperty
+  fixedId: 0b77cfe00fa9476cb1498b767ddde710
+  stringKey: GameSystem
+  sourceAssetGuid: e0018e68266436d4eb9c3faf018582ad
+  catalog: {fileID: 11400000, guid: 26525ed4890bcc043a702d57135fff07, type: 2}
+  category: Utility
+  description: "\u7EDF\u4E00\u542F\u52A8\u3001\u53BB\u91CD\u5E76\u4FDD\u7559\u8DE8\u573A\u666F\u670D\u52A1\u3002"
+  usage: "\u5148\u67E5\u627E\u9879\u76EE\u5DF2\u6709 Variant\u3002\u65B0\u9879\u76EE\u8FD0\u884C GameSetup\uFF0C\u5C06\u540C\u4E00\u4EFD Variant \u653E\u5230\u6BCF\u4E2A\u72EC\u7ACB\u5165\u53E3\u573A\u666F\u6839\u90E8\u3002\u670D\u52A1\u653E\u5230\u521D\u59CB\u7981\u7528\u7684 Services \u4E0B\u3002"
+  documentation: {fileID: 4900000, guid: f98ff3db33e24315b9e3bebfa8f3bceb, type: 3}
+  dependencies: []
+  optionalDependencies:
+  - 059e7ca3ec47466f9709b2f9d3a274ba
+  - b0e3ddb750d9422782034943fd24a2e9
+  - 21a0a27b1f474fea89be06c3d7be9cc4
+  menuPaths:
+  - AbyssTools/GameSetup
+  folders:
+  - {fileID: 102900000, guid: 4bd6265de8bce7c46bfc23be3bde2d73, type: 3}
+  - {fileID: 102900000, guid: 4c9a81594c6cfe041b22476bc9663403, type: 3}
+  - {fileID: 102900000, guid: 4e0bfe18cfc0d0846990943467b3bc2c, type: 3}
+  mainAssets:
+  - {fileID: 3703025122255817200, guid: 2b7ff3e47b4e9a0448bb311564bb3dd8, type: 3}

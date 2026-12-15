@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea1f0ebf0f834373b6de1f9e4f883f44, type: 3}
+  m_Name: PrefabPalette
+  m_EditorClassIdentifier: Abyss.General.Editor::Abyss.Toolkit.Editor.ToolkitModuleProperty
+  fixedId: 69621675aacb49799a9fc0b174e5b0f5
+  stringKey: PrefabPalette
+  sourceAssetGuid: b1c93ea047a7a9e4baf08fd6a6598ba7
+  catalog: {fileID: 11400000, guid: 26525ed4890bcc043a702d57135fff07, type: 2}
+  category: Utility
+  description: "\u4ECE\u8D44\u6E90\u9762\u677F\u5411\u573A\u666F\u653E\u7F6E\u9884\u5236\u4F53\u3002"
+  usage: "\u521B\u5EFA\u5E76\u9009\u62E9 Palette \u6570\u636E\u5E93\uFF0C\u542F\u7528\u76EE\u6807\u9762\u677F\u3002\u5728\u573A\u666F\u4E2D\u77ED\u6309\u53F3\u952E\u653E\u7F6E\uFF0C\u7279\u6B8A\u89C4\u5219\u901A\u8FC7\u653E\u7F6E\u9002\u914D\u5668\u5B9E\u73B0\u3002"
+  documentation: {fileID: 4900000, guid: 4061833903fb9654a858a7c4d7104148, type: 3}
+  dependencies:
+  - 059e7ca3ec47466f9709b2f9d3a274ba
+  - 6f514e9722434f15acf67c8ea15fb3bd
+  optionalDependencies: []
+  menuPaths:
+  - AbyssTools/PrefabPalette
+  folders:
+  - {fileID: 102900000, guid: f96f9c234e7188648a4361d372319b80, type: 3}
+  - {fileID: 102900000, guid: 73efbb9954818424fbaad0a4beffd9f2, type: 3}
+  - {fileID: 102900000, guid: 1e421856abaa261479c4cba21b34954f, type: 3}
+  mainAssets: []

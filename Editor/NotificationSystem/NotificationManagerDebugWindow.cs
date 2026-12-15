@@ -22,7 +22,7 @@ public class NotificationManagerDebugWindow : DebugEditorWindow<NotificationMana
     private string questTestDetail = "测试任务";
     private NotificationPriority questTestPriority = NotificationPriority.Normal;
 
-    [MenuItem("AbyssTools/GeneralManager/Notification Manager")]
+    [MenuItem("AbyssTools/Debug/Notification Manager")]
     public static void ShowWindow()
     {
         GetWindow<NotificationManagerDebugWindow>("Notification Manager Debug").Show();
